@@ -11,6 +11,9 @@ function App() {
     totalTime,
     currentHourCount,
     resetTrigger,
+    currentSessionId,
+    sessionError,
+    sessionLoading,
     startTimer,
     pauseTimer,
     resetTimer,
@@ -24,6 +27,18 @@ function App() {
       <div className="app-container">
         <div className="timer-container">
           <h1>BDO Grind Timer</h1>
+          
+          {/* Status de connexion */}
+          <div className="connection-status">
+            {sessionLoading && <span className="status loading">🔄 Connexion...</span>}
+            {sessionError && <span className="status error">❌ Erreur: {sessionError}</span>}
+            {!sessionLoading && !sessionError && currentSessionId && (
+              <span className="status connected">✅ Session: {currentSessionId.slice(0, 8)}</span>
+            )}
+            {!sessionLoading && !sessionError && !currentSessionId && (
+              <span className="status idle">⚪ Prêt</span>
+            )}
+          </div>
 
           <div className={`timer-display ${isBreakTime ? 'break-time' : ''}`}>
             <div className="current-timer">

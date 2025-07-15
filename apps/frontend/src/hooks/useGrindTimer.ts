@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useGrindSessions } from './useGrindSessions';
 
 interface TimerState {
     isRunning: boolean;
@@ -11,6 +12,14 @@ interface TimerState {
 }
 
 export const useGrindTimer = () => {
+    const {
+        currentSession,
+        createSession,
+        updateCurrentSession,
+        endCurrentSession,
+        error: sessionError,
+        isLoading: sessionLoading,
+    } = useGrindSessions();
     const [state, setState] = useState<TimerState>({
         isRunning: false,
         isBreakTime: false,
@@ -154,15 +163,31 @@ export const useGrindTimer = () => {
         };
     }, [state.isRunning, tick]);
 
-    const startTimer = useCallback(() => {
+    const startTimer = useCallback(async () => {
+        // Créer une nouvelle session si elle n'existe pas
+        if (!currentSession) {
+            await createSession();
+        }
         setState(prev => ({ ...prev, isRunning: true }));
-    }, []);
+    }, [currentSession, createSession]);
 
-    const pauseTimer = useCallback(() => {
+    const pauseTimer = useCallback(async () => {
         setState(prev => ({ ...prev, isRunning: false }));
-    }, []);
+        
+        // Mettre à jour la session avec le temps total
+        if (currentSession) {
+            await updateCurrentSession({
+                totalDuration: state.totalTime,
+            });
+        }
+    }, [currentSession, updateCurrentSession, state.totalTime]);
 
-    const resetTimer = useCallback(() => {
+    const resetTimer = useCallback(async () => {
+        // Terminer la session actuelle si elle existe
+        if (currentSession) {
+            await endCurrentSession();
+        }
+        
         setState({
             isRunning: false,
             isBreakTime: false,
@@ -172,7 +197,7 @@ export const useGrindTimer = () => {
             currentHourCount: 0,
             resetTrigger: state.resetTrigger + 1 // Incrémente pour déclencher le reset du LootTracker
         });
-    }, []);
+    }, [currentSession, endCurrentSession, state.resetTrigger]);
 
     const skipBreak = useCallback(() => {
         if (state.isBreakTime) {
@@ -198,8 +223,24 @@ export const useGrindTimer = () => {
         return `${hours}h ${mins.toString().padStart(2, '0')}m`;
     }, []);
 
+    // Mettre à jour la session avec le temps total toutes les 30 secondes
+    useEffect(() => {
+        if (state.isRunning && currentSession && state.totalTime > 0) {
+            const updateInterval = setInterval(async () => {
+                await updateCurrentSession({
+                    totalDuration: state.totalTime,
+                });
+            }, 30000); // Toutes les 30 secondes
+
+            return () => clearInterval(updateInterval);
+        }
+    }, [state.isRunning, state.totalTime, currentSession, updateCurrentSession]);
+
     return {
         ...state,
+        currentSessionId: currentSession?.id || null,
+        sessionError,
+        sessionLoading,
         startTimer,
         pauseTimer,
         resetTimer,
