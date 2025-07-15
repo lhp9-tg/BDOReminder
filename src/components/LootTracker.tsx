@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './LootTracker.css';
 
 interface LootData {
@@ -7,9 +7,14 @@ interface LootData {
     };
 }
 
+interface AgrisData {
+    [sessionNumber: number]: boolean;
+}
+
 interface LootTrackerProps {
     sessionCount: number;
     isRunning: boolean;
+    resetTrigger?: number; // Trigger pour déclencher le reset
 }
 
 const GRINDING_SPOTS = {
@@ -32,9 +37,10 @@ const GRINDING_SPOTS = {
     }
 };
 
-export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
+export const LootTracker = ({ sessionCount, isRunning, resetTrigger }: LootTrackerProps) => {
     const [selectedSpot, setSelectedSpot] = useState<string>('tshira-ruins');
     const [lootData, setLootData] = useState<LootData>({});
+    const [agrisData, setAgrisData] = useState<AgrisData>({});
     const [hasStarted, setHasStarted] = useState(false);
 
     const currentSpot = GRINDING_SPOTS[selectedSpot as keyof typeof GRINDING_SPOTS];
@@ -98,6 +104,13 @@ export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
         }));
     };
 
+    const updateAgrisValue = (sessionNumber: number, checked: boolean) => {
+        setAgrisData(prev => ({
+            ...prev,
+            [sessionNumber]: checked
+        }));
+    };
+
     const getSessionNumbers = () => {
         if (!hasStarted) return [1]; // Toujours montrer session 1 au début
         const sessions = Object.keys(lootData).map(Number).sort((a, b) => a - b);
@@ -108,10 +121,32 @@ export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
         return sessions.sort((a, b) => a - b);
     };
 
-    const resetData = () => {
-        setLootData({});
-        setHasStarted(false);
-    };
+    const resetCurrentSession = useCallback(() => {
+        const currentSession = sessionCount || 1;
+
+        setLootData(prev => {
+            const newData = { ...prev };
+            if (newData[currentSession]) {
+                // Reset tous les items de la session courante à 0
+                currentSpot.items.forEach(item => {
+                    newData[currentSession][item] = 0;
+                });
+            }
+            return newData;
+        });
+
+        setAgrisData(prev => ({
+            ...prev,
+            [currentSession]: false
+        }));
+    }, [sessionCount, currentSpot.items]);
+
+    // Exposer la fonction de reset via le callback
+    useEffect(() => {
+        if (resetTrigger && resetTrigger > 0) {
+            resetCurrentSession();
+        }
+    }, [resetTrigger, resetCurrentSession]);
 
     if (selectedSpot !== 'tshira-ruins') {
         return (
@@ -149,9 +184,6 @@ export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
                             <option key={key} value={key}>{spot.name}</option>
                         ))}
                     </select>
-                    <button className="reset-loot-btn" onClick={resetData}>
-                        🗑️ Reset
-                    </button>
                 </div>
             </div>
 
@@ -170,6 +202,7 @@ export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
                                         {itemName}
                                     </th>
                                 ))}
+                                <th className="agris-header">Agris</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -188,6 +221,14 @@ export const LootTracker = ({ sessionCount, isRunning }: LootTrackerProps) => {
                                             />
                                         </td>
                                     ))}
+                                    <td className="agris-input-cell">
+                                        <input
+                                            type="checkbox"
+                                            checked={agrisData[sessionNum] || false}
+                                            onChange={(e) => updateAgrisValue(sessionNum, e.target.checked)}
+                                            className="agris-checkbox"
+                                        />
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>

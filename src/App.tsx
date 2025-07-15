@@ -9,6 +9,8 @@ function App() {
     timeRemaining,
     sessionCount,
     totalTime,
+    currentHourCount,
+    resetTrigger,
     startTimer,
     pauseTimer,
     resetTimer,
@@ -52,7 +54,7 @@ function App() {
 
           <div className="stats">
             <div className="stat">
-              <span className="label">Sessions complétées:</span>
+              <span className="label">Sessions d'1h complétées:</span>
               <span className="value">{sessionCount}</span>
             </div>
             <div className="stat">
@@ -62,23 +64,36 @@ function App() {
             <div className="stat">
               <span className="label">Prochaine pause:</span>
               <span className="value">
-                {sessionCount === 0 ? '6 sessions' : `${6 - (sessionCount % 6)} sessions`}
+                {currentHourCount === 0 ? '6 périodes' : `${6 - (currentHourCount % 6)} périodes`}
               </span>
             </div>
           </div>
 
           <div className="info">
-            <h3>Comment ça marche ?</h3>
-            <ul>
-              <li>🔔 Son toutes les 10 minutes</li>
-              <li>⏰ Pause de 5 minutes toutes les heures (6 sessions)</li>
-              <li>🎵 Son différent pour les pauses</li>
+            <h3>Checklist Préparation</h3>
+            <ul className="checklist">
+              <li>
+                <input type="checkbox" id="buff-repas" />
+                <label htmlFor="buff-repas">🍽️ Buff Repas + Élixirs</label>
+              </li>
+              <li>
+                <input type="checkbox" id="pets" />
+                <label htmlFor="pets">🐾 Pets</label>
+              </li>
+              <li>
+                <input type="checkbox" id="buffs-tente" />
+                <label htmlFor="buffs-tente">🏕️ Buffs Tente</label>
+              </li>
+              <li>
+                <input type="checkbox" id="pierre-alchimie" />
+                <label htmlFor="pierre-alchimie">🔮 Pierre d'alchimie</label>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="loot-container">
-          <LootTracker sessionCount={sessionCount} isRunning={isRunning} />
+          <LootTracker sessionCount={sessionCount} isRunning={isRunning} resetTrigger={resetTrigger} />
         </div>
       </div>
     </div>

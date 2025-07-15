@@ -225,6 +225,52 @@ button {
   border-radius: 50%;
 }
 
+/* Styles pour la checklist */
+.checklist {
+  list-style: none !important;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.checklist li:hover {
+  background: rgba(108, 117, 125, 0.1);
+}
+
+.checklist li::before {
+  display: none; /* Masquer le point par défaut */
+}
+
+.checklist input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #667eea;
+  cursor: pointer;
+  margin: 0;
+}
+
+.checklist label {
+  color: #495057;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  flex: 1;
+  font-size: 0.95rem;
+}
+
+.checklist input[type="checkbox"]:checked + label {
+  color: #28a745;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
 @media (max-width: 768px) {
   .app-container {
     flex-direction: column;

@@ -6,6 +6,8 @@ interface TimerState {
     timeRemaining: number;
     sessionCount: number;
     totalTime: number;
+    currentHourCount: number; // Compteur pour les 6 périodes de 10 minutes
+    resetTrigger: number; // Trigger pour le reset des loots
 }
 
 export const useGrindTimer = () => {
@@ -14,16 +16,17 @@ export const useGrindTimer = () => {
         isBreakTime: false,
         timeRemaining: 10 * 60, // 10 minutes en secondes
         sessionCount: 0,
-        totalTime: 0
+        totalTime: 0,
+        currentHourCount: 0,
+        resetTrigger: 0
     });
 
-    const intervalRef = useRef<number | null>(null);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const snapAudioRef = useRef<HTMLAudioElement | null>(null);
     const endAudioRef = useRef<HTMLAudioElement | null>(null);
     const startAudioRef = useRef<HTMLAudioElement | null>(null);
-    const workerRef = useRef<Worker | null>(null);
 
-    // Initialiser les fichiers audio et le Web Worker
+    // Initialiser les fichiers audio
     useEffect(() => {
         snapAudioRef.current = new Audio('/audio/snap.mp3');
         endAudioRef.current = new Audio('/audio/end.mp3');
@@ -34,17 +37,6 @@ export const useGrindTimer = () => {
         endAudioRef.current.preload = 'auto';
         startAudioRef.current.preload = 'auto';
 
-        // Initialiser le Web Worker
-        workerRef.current = new Worker('/timer-worker.js');
-
-        workerRef.current.onmessage = (e) => {
-            const { type } = e.data;
-            if (type === 'TICK') {
-                // Le worker nous envoie un tick, mettre à jour le timer
-                tick();
-            }
-        };
-
         return () => {
             if (snapAudioRef.current) {
                 snapAudioRef.current.src = '';
@@ -54,9 +46,6 @@ export const useGrindTimer = () => {
             }
             if (startAudioRef.current) {
                 startAudioRef.current.src = '';
-            }
-            if (workerRef.current) {
-                workerRef.current.terminate();
             }
         };
     }, []);
@@ -111,28 +100,29 @@ export const useGrindTimer = () => {
                     };
                 } else {
                     // Fin d'une session de 10 minutes
-                    const newSessionCount = prevState.sessionCount + 1;
+                    const newCurrentHourCount = prevState.currentHourCount + 1;
 
                     // Jouer le son des 10 minutes
                     playTenMinuteSound();
 
                     // Vérifier si c'est l'heure (6 sessions de 10 minutes = 1 heure)
-                    if (newSessionCount % 6 === 0) {
-                        // C'est l'heure ! Pause de 5 minutes
+                    if (newCurrentHourCount % 6 === 0) {
+                        // C'est l'heure ! Pause de 5 minutes et nouvelle session d'1 heure
                         playHourSound();
                         return {
                             ...prevState,
                             isBreakTime: true,
                             timeRemaining: 5 * 60, // 5 minutes de pause
-                            sessionCount: newSessionCount,
+                            sessionCount: prevState.sessionCount + 1, // Nouvelle session d'1 heure
+                            currentHourCount: newCurrentHourCount,
                             totalTime: newTotalTime
                         };
                     } else {
-                        // Continuer avec une nouvelle session de 10 minutes
+                        // Continuer avec une nouvelle session de 10 minutes dans la même heure
                         return {
                             ...prevState,
                             timeRemaining: 10 * 60,
-                            sessionCount: newSessionCount,
+                            currentHourCount: newCurrentHourCount,
                             totalTime: newTotalTime
                         };
                     }
@@ -166,16 +156,10 @@ export const useGrindTimer = () => {
 
     const startTimer = useCallback(() => {
         setState(prev => ({ ...prev, isRunning: true }));
-        if (workerRef.current) {
-            workerRef.current.postMessage({ type: 'START' });
-        }
     }, []);
 
     const pauseTimer = useCallback(() => {
         setState(prev => ({ ...prev, isRunning: false }));
-        if (workerRef.current) {
-            workerRef.current.postMessage({ type: 'PAUSE' });
-        }
     }, []);
 
     const resetTimer = useCallback(() => {
@@ -184,11 +168,10 @@ export const useGrindTimer = () => {
             isBreakTime: false,
             timeRemaining: 10 * 60,
             sessionCount: 0,
-            totalTime: 0
+            totalTime: 0,
+            currentHourCount: 0,
+            resetTrigger: state.resetTrigger + 1 // Incrémente pour déclencher le reset du LootTracker
         });
-        if (workerRef.current) {
-            workerRef.current.postMessage({ type: 'RESET' });
-        }
     }, []);
 
     const skipBreak = useCallback(() => {
@@ -200,9 +183,6 @@ export const useGrindTimer = () => {
                 timeRemaining: 10 * 60, // Reprendre avec une nouvelle session de 10 minutes
                 isRunning: true
             }));
-            if (workerRef.current) {
-                workerRef.current.postMessage({ type: 'START' });
-            }
         }
     }, [state.isBreakTime, playStartSound]);
 
