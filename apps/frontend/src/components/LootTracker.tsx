@@ -42,7 +42,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
     // Charger les loot items depuis l'API
     const loadLootItems = useCallback(async () => {
         if (!currentSession) return;
-        
+
         setLoading(true);
         try {
             const items = await lootItemsApi.getBySession(currentSession.id);
@@ -71,14 +71,14 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         try {
             // Chercher si l'item existe déjà
             const existingItem = lootItems.find(item => item.itemName === itemName);
-            
+
             if (existingItem) {
                 // Mettre à jour l'item existant (garder l'ancien agris pour compatibilité backend)
                 const updatedItem = await lootItemsApi.update(existingItem.id, {
                     quantity,
                     agrisUsed: existingItem.agrisUsed // Garder l'ancienne valeur
                 });
-                setLootItems(prev => prev.map(item => 
+                setLootItems(prev => prev.map(item =>
                     item.id === existingItem.id ? updatedItem : item
                 ));
             } else {
@@ -122,13 +122,13 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         // Permettre seulement les chiffres
         const cleanValue = value.replace(/[^0-9]/g, '');
         const numValue = parseInt(cleanValue) || 0;
-        
+
         await updateLootItem(itemName, numValue);
     };
 
     const updateAgrisValue = async (sessionNumber: number, checked: boolean) => {
         if (!currentSession) return;
-        
+
         try {
             // Mettre à jour le buff state Agris au niveau session
             await buffStatesApi.createOrUpdate({
@@ -136,7 +136,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
                 buffName: 'agris',
                 isActive: checked
             });
-            
+
             // Mettre à jour l'état local
             setAgrisActive(checked);
         } catch (error) {
@@ -151,10 +151,10 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
 
     const resetCurrentSession = useCallback(async () => {
         if (!currentSession) return;
-        
+
         // Supprimer tous les loot items de la session courante
         try {
-            const deletePromises = lootItems.map(item => 
+            const deletePromises = lootItems.map(item =>
                 lootItemsApi.delete(item.id)
             );
             await Promise.all(deletePromises);

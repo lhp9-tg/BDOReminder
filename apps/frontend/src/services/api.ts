@@ -10,6 +10,7 @@ import {
     type LootItemsResponse,
     type BuffStateResponse,
     type BuffStatesResponse,
+    type PaginatedSessionsResponse,
 } from '@bdogrindtimer/shared';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -62,6 +63,12 @@ export const sessionsApi = {
     // Récupérer la dernière session (active ou non)
     getLatest: (): Promise<SessionResponse | null> =>
         apiRequest<SessionResponse | null>('/sessions/latest'),
+
+    // Récupérer les sessions avec pagination et filtrage
+    getPaginated: (params?: { page?: number; limit?: number; location?: string }): Promise<PaginatedSessionsResponse> =>
+        apiRequest<PaginatedSessionsResponse>(`/sessions/paginated?${new URLSearchParams(
+            Object.entries(params || {}).filter(([_, v]) => v !== undefined).map(([k, v]) => [k, String(v)])
+        ).toString()}`),
 
     // Créer une nouvelle session
     create: (data: CreateSessionRequest = {}): Promise<SessionResponse> =>

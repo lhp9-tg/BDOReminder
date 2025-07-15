@@ -32,6 +32,7 @@ app.get('/api/sessions', async (req, res) => {
         start_time as startTime,
         end_time as endTime,
         total_duration as totalDuration,
+        location,
         is_active as isActive,
         created_at as createdAt,
         updated_at as updatedAt
@@ -55,6 +56,7 @@ app.get('/api/sessions/active', async (req, res) => {
         start_time as startTime,
         end_time as endTime,
         total_duration as totalDuration,
+        location,
         is_active as isActive,
         created_at as createdAt,
         updated_at as updatedAt
@@ -72,6 +74,7 @@ app.get('/api/sessions/active', async (req, res) => {
           start_time as startTime,
           end_time as endTime,
           total_duration as totalDuration,
+          location,
           is_active as isActive,
           created_at as createdAt,
           updated_at as updatedAt
@@ -99,6 +102,7 @@ app.get('/api/sessions/latest', async (req, res) => {
         start_time as startTime,
         end_time as endTime,
         total_duration as totalDuration,
+        location,
         is_active as isActive,
         created_at as createdAt,
         updated_at as updatedAt
@@ -125,11 +129,12 @@ app.post('/api/sessions', async (req, res) => {
         await db.run('UPDATE grind_sessions SET is_active = 0, updated_at = CURRENT_TIMESTAMP WHERE is_active = 1');
 
         const startTime = validatedData.startTime || new Date().toISOString();
+        const location = validatedData.location || 'tshira-ruins';
 
         const result = await db.run(`
-      INSERT INTO grind_sessions (start_time)
-      VALUES (?)
-    `, [startTime]);
+      INSERT INTO grind_sessions (start_time, location)
+      VALUES (?, ?)
+    `, [startTime, location]);
 
         const session = await db.get(`
       SELECT 
@@ -137,6 +142,7 @@ app.post('/api/sessions', async (req, res) => {
         start_time as startTime,
         end_time as endTime,
         total_duration as totalDuration,
+        location,
         is_active as isActive,
         created_at as createdAt,
         updated_at as updatedAt
@@ -180,6 +186,11 @@ app.put('/api/sessions/:id', async (req, res) => {
             values.push(validatedData.isActive);
         }
 
+        if (validatedData.location !== undefined) {
+            updates.push('location = ?');
+            values.push(validatedData.location);
+        }
+
         if (updates.length === 0) {
             return res.status(400).json({ error: 'Aucune donnée à mettre à jour' });
         }
@@ -198,6 +209,7 @@ app.put('/api/sessions/:id', async (req, res) => {
         start_time as startTime,
         end_time as endTime,
         total_duration as totalDuration,
+        location,
         is_active as isActive,
         created_at as createdAt,
         updated_at as updatedAt
@@ -220,11 +232,84 @@ app.put('/api/sessions/:id', async (req, res) => {
     }
 });
 
+// GET /api/sessions/paginated - Récupérer les sessions avec pagination et filtrage
+app.get('/api/sessions/paginated', async (req, res) => {
+    try {
+        const db = await getDatabase();
+        const page = parseInt(req.query.page as string) || 1;
+        const limit = parseInt(req.query.limit as string) || 10;
+        const location = req.query.location as string;
+        
+        const offset = (page - 1) * limit;
+        
+        let whereClause = '';
+        const params: any[] = [];
+        
+        if (location) {
+            whereClause = 'WHERE location = ?';
+            params.push(location);
+        }
+        
+        // Récupérer les sessions avec pagination
+        const sessions = await db.all(`
+            SELECT 
+                id,
+                start_time as startTime,
+                end_time as endTime,
+                total_duration as totalDuration,
+                location,
+                is_active as isActive,
+                created_at as createdAt,
+                updated_at as updatedAt
+            FROM grind_sessions 
+            ${whereClause}
+            ORDER BY created_at DESC
+            LIMIT ? OFFSET ?
+        `, [...params, limit, offset]);
+        
+        // Compter le total pour la pagination
+        const countResult = await db.get(`
+            SELECT COUNT(*) as total 
+            FROM grind_sessions 
+            ${whereClause}
+        `, params);
+        
+        const total = countResult.total;
+        const totalPages = Math.ceil(total / limit);
+        
+        res.json({
+            sessions,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages,
+                hasNext: page < totalPages,
+                hasPrev: page > 1
+            }
+        });
+    } catch (error) {
+        console.error('Erreur lors de la récupération paginée:', error);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
 // DELETE /api/sessions/:id - Supprimer une session
 app.delete('/api/sessions/:id', async (req, res) => {
     try {
         const sessionId = req.params.id;
         const db = await getDatabase();
+
+        // Vérifier que la session n'est pas active
+        const session = await db.get('SELECT is_active FROM grind_sessions WHERE id = ?', [sessionId]);
+        
+        if (!session) {
+            return res.status(404).json({ error: 'Session non trouvée' });
+        }
+        
+        if (session.is_active) {
+            return res.status(400).json({ error: 'Impossible de supprimer une session active' });
+        }
 
         const result = await db.run('DELETE FROM grind_sessions WHERE id = ?', [sessionId]);
 

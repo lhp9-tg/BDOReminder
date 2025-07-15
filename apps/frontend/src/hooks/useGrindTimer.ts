@@ -219,7 +219,7 @@ export const useGrindTimer = () => {
             if (!newSession) return; // Échec de création
         }
         setState(prev => ({ ...prev, isRunning: true }));
-        
+
         // Mettre à jour immédiatement le statut dans le backend
         if (state.currentSession) {
             try {
@@ -235,7 +235,7 @@ export const useGrindTimer = () => {
 
     const pauseTimer = useCallback(async () => {
         setState(prev => ({ ...prev, isRunning: false }));
-        
+
         // Sauvegarder immédiatement lors de la pause
         if (state.currentSession) {
             try {
@@ -305,25 +305,25 @@ export const useGrindTimer = () => {
                     // Calculer les sessions d'1h complètes (3600s chacune)
                     const completedHours = Math.floor(totalSeconds / 3600);
                     const secondsInCurrentHour = totalSeconds % 3600;
-                    
+
                     // Dans chaque heure : 6 périodes de 10min (600s) + 1 pause de 5min (300s)
                     // Total par heure : 6*600 + 300 = 3900s, mais on compte seulement 3600s (1h effective)
                     // Les pauses ne comptent pas dans le temps total
-                    
+
                     // Calculer combien de périodes complètes de 10min dans l'heure actuelle
                     const completedPeriodsInHour = Math.floor(secondsInCurrentHour / 600);
                     const secondsInCurrentPeriod = secondsInCurrentHour % 600;
-                    
+
                     let isInBreak = false;
                     let timeRemaining: number;
                     let currentHourCount: number;
-                    
+
                     if (completedPeriodsInHour >= 6) {
                         // On a fait 6 périodes, donc on est en pause
                         isInBreak = true;
                         currentHourCount = 6; // On affiche qu'on a complété 6 périodes
                         timeRemaining = 300; // 5 minutes de pause complètes
-                        
+
                         // Note: La pause ne consomme pas de temps du totalDuration
                         // donc on reste en pause jusqu'à ce que l'utilisateur skip ou que ça se termine naturellement
                     } else {
@@ -331,7 +331,7 @@ export const useGrindTimer = () => {
                         isInBreak = false;
                         currentHourCount = completedPeriodsInHour;
                         timeRemaining = 600 - secondsInCurrentPeriod; // Temps restant dans la période actuelle
-                        
+
                         // Si on a exactement fini une période, on démarre la suivante
                         if (timeRemaining === 0) {
                             timeRemaining = 600;

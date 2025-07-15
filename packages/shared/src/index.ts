@@ -7,6 +7,7 @@ export const GrindSessionSchema = z.object({
     startTime: z.string(),
     endTime: z.string().nullable(),
     totalDuration: z.number(),
+    location: z.string(),
     isActive: z.boolean(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -41,11 +42,13 @@ export type BuffState = z.infer<typeof BuffStateSchema>;
 
 export const CreateSessionSchema = z.object({
     startTime: z.string().optional(),
+    location: z.string().optional(),
 });
 
 export const UpdateSessionSchema = z.object({
     totalDuration: z.number().optional(),
     endTime: z.string().optional(),
+    location: z.string().optional(),
     isActive: z.boolean().optional(),
 });
 
@@ -93,6 +96,25 @@ export const LootItemResponseSchema = LootItemSchema;
 export const LootItemsResponseSchema = z.array(LootItemSchema);
 export const BuffStateResponseSchema = BuffStateSchema;
 export const BuffStatesResponseSchema = z.array(BuffStateSchema);
+
+// ======= Pagination =======
+
+export const PaginationInfoSchema = z.object({
+    page: z.number(),
+    limit: z.number(),
+    total: z.number(),
+    totalPages: z.number(),
+    hasNext: z.boolean(),
+    hasPrev: z.boolean(),
+});
+
+export const PaginatedSessionsResponseSchema = z.object({
+    sessions: z.array(GrindSessionSchema),
+    pagination: PaginationInfoSchema,
+});
+
+export type PaginationInfo = z.infer<typeof PaginationInfoSchema>;
+export type PaginatedSessionsResponse = z.infer<typeof PaginatedSessionsResponseSchema>;
 
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;

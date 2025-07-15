@@ -31,6 +31,7 @@ async function initTables(database: Database) {
       start_time TEXT NOT NULL,
       end_time TEXT,
       total_duration INTEGER DEFAULT 0,
+      location TEXT DEFAULT 'tshira-ruins',
       is_active BOOLEAN DEFAULT 1,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -61,5 +62,13 @@ async function initTables(database: Database) {
     CREATE INDEX IF NOT EXISTS idx_loot_items_session_id ON loot_items(session_id);
     CREATE INDEX IF NOT EXISTS idx_buff_states_session_id ON buff_states(session_id);
     CREATE INDEX IF NOT EXISTS idx_grind_sessions_is_active ON grind_sessions(is_active);
+    CREATE INDEX IF NOT EXISTS idx_grind_sessions_location ON grind_sessions(location);
   `);
+
+  // Migration pour ajouter la colonne location si elle n'existe pas
+  try {
+    await database.exec(`ALTER TABLE grind_sessions ADD COLUMN location TEXT DEFAULT 'tshira-ruins'`);
+  } catch (error) {
+    // La colonne existe déjà, ignorer l'erreur
+  }
 }
