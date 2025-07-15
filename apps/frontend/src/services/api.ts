@@ -1,173 +1,122 @@
+import {
+    type CreateSessionRequest,
+    type UpdateSessionRequest,
+    type CreateLootItemRequest,
+    type UpdateLootItemRequest,
+    type SessionResponse,
+    type SessionsResponse,
+    type LootItemResponse,
+    type LootItemsResponse,
+} from '@bdogrindtimer/shared';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
-// Types pour les réponses API
-interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
+class ApiError extends Error {
+    constructor(public status: number, message: string) {
+        super(message);
+        this.name = 'ApiError';
+    }
 }
 
-export interface GrindSession {
-  id: string;
-  startTime: string;
-  endTime?: string;
-  totalDuration: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface LootItem {
-  id: string;
-  sessionId: string;
-  itemName: string;
-  quantity: number;
-  agrisUsed: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface BuffState {
-  id: string;
-  sessionId: string;
-  buffName: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// Configuration des headers par défaut
-const defaultHeaders = {
-  'Content-Type': 'application/json',
-};
-
-// Fonction utilitaire pour les requêtes
 async function apiRequest<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<ApiResponse<T>> {
-  try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      headers: { ...defaultHeaders, ...options.headers },
-      ...options,
+    endpoint: string,
+    options: RequestInit = {}
+): Promise<T> {
+    const url = `${API_BASE_URL}${endpoint}`;
+
+    const response = await fetch(url, {
+        headers: {
+            'Content-Type': 'application/json',
+            ...options.headers,
+        },
+        ...options,
     });
 
-    const data = await response.json();
-    
     if (!response.ok) {
-      throw new Error(data.error || `HTTP error! status: ${response.status}`);
+        const errorData = await response.json().catch(() => ({ error: 'Erreur réseau' }));
+        throw new ApiError(response.status, errorData.error || 'Erreur inconnue');
     }
 
-    return data;
-  } catch (error) {
-    console.error(`API Error (${endpoint}):`, error);
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    };
-  }
+    // Pour les réponses 204 No Content
+    if (response.status === 204) {
+        return null as T;
+    }
+
+    return response.json();
 }
 
-// Services pour les sessions de grind
-export const grindSessionService = {
-  // Récupérer toutes les sessions
-  async getSessions(): Promise<ApiResponse<GrindSession[]>> {
-    return apiRequest<GrindSession[]>('/sessions');
-  },
+// ======= API Sessions =======
 
-  // Créer une nouvelle session
-  async createSession(): Promise<ApiResponse<GrindSession>> {
-    return apiRequest<GrindSession>('/sessions', {
-      method: 'POST',
-      body: JSON.stringify({
-        startTime: new Date().toISOString(),
-        totalDuration: 0,
-        isActive: true,
-      }),
-    });
-  },
+export const sessionsApi = {
+    // Récupérer toutes les sessions
+    getAll: (): Promise<SessionsResponse> =>
+        apiRequest<SessionsResponse>('/sessions'),
 
-  // Mettre à jour une session
-  async updateSession(
-    id: string,
-    updates: Partial<Pick<GrindSession, 'endTime' | 'totalDuration' | 'isActive'>>
-  ): Promise<ApiResponse<GrindSession>> {
-    return apiRequest<GrindSession>(`/sessions/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  },
+    // Récupérer la session active
+    getActive: (): Promise<SessionResponse | null> =>
+        apiRequest<SessionResponse | null>('/sessions/active'),
 
-  // Supprimer une session
-  async deleteSession(id: string): Promise<ApiResponse<void>> {
-    return apiRequest<void>(`/sessions/${id}`, {
-      method: 'DELETE',
-    });
-  },
+    // Créer une nouvelle session
+    create: (data: CreateSessionRequest = {}): Promise<SessionResponse> =>
+        apiRequest<SessionResponse>('/sessions', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        }),
+
+    // Mettre à jour une session
+    update: (id: string, data: UpdateSessionRequest): Promise<SessionResponse> =>
+        apiRequest<SessionResponse>(`/sessions/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data),
+        }),
+
+    // Supprimer une session
+    delete: (id: string): Promise<null> =>
+        apiRequest<null>(`/sessions/${id}`, {
+            method: 'DELETE',
+        }),
 };
 
-// Services pour les items de loot
-export const lootItemService = {
-  // Récupérer tous les items d'une session
-  async getSessionLoot(sessionId: string): Promise<ApiResponse<LootItem[]>> {
-    return apiRequest<LootItem[]>(`/loot-items?sessionId=${sessionId}`);
-  },
+// ======= API Loot Items =======
 
-  // Ajouter un item de loot
-  async addLootItem(item: {
-    sessionId: string;
-    itemName: string;
-    quantity: number;
-    agrisUsed: boolean;
-  }): Promise<ApiResponse<LootItem>> {
-    return apiRequest<LootItem>('/loot-items', {
-      method: 'POST',
-      body: JSON.stringify(item),
-    });
-  },
+export const lootItemsApi = {
+    // Récupérer les items d'une session
+    getBySession: (sessionId: string): Promise<LootItemsResponse> =>
+        apiRequest<LootItemsResponse>(`/loot-items?sessionId=${sessionId}`),
 
-  // Mettre à jour un item de loot
-  async updateLootItem(
-    id: string,
-    updates: Partial<Pick<LootItem, 'quantity' | 'agrisUsed'>>
-  ): Promise<ApiResponse<LootItem>> {
-    return apiRequest<LootItem>(`/loot-items/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  },
+    // Créer un nouvel item
+    create: (data: CreateLootItemRequest): Promise<LootItemResponse> =>
+        apiRequest<LootItemResponse>('/loot-items', {
+            method: 'POST',
+            body: JSON.stringify(data),
+        }),
 
-  // Supprimer un item de loot
-  async deleteLootItem(id: string): Promise<ApiResponse<void>> {
-    return apiRequest<void>(`/loot-items/${id}`, {
-      method: 'DELETE',
-    });
-  },
+    // Mettre à jour un item
+    update: (id: string, data: UpdateLootItemRequest): Promise<LootItemResponse> =>
+        apiRequest<LootItemResponse>(`/loot-items/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data),
+        }),
+
+    // Supprimer un item
+    delete: (id: string): Promise<null> =>
+        apiRequest<null>(`/loot-items/${id}`, {
+            method: 'DELETE',
+        }),
 };
 
-// Services pour les états de buff
-export const buffStateService = {
-  // Récupérer tous les buffs d'une session
-  async getSessionBuffs(sessionId: string): Promise<ApiResponse<BuffState[]>> {
-    return apiRequest<BuffState[]>(`/buff-states?sessionId=${sessionId}`);
-  },
+// ======= API Utilitaires =======
 
-  // Mettre à jour l'état d'un buff
-  async updateBuffState(item: {
-    sessionId: string;
-    buffName: string;
-    isActive: boolean;
-  }): Promise<ApiResponse<BuffState>> {
-    return apiRequest<BuffState>('/buff-states', {
-      method: 'POST',
-      body: JSON.stringify(item),
-    });
-  },
+export const utilsApi = {
+    // Vérifier la santé du serveur
+    health: (): Promise<{ status: string; timestamp: string }> =>
+        apiRequest<{ status: string; timestamp: string }>('/health'),
 
-  // Supprimer un état de buff
-  async deleteBuffState(id: string): Promise<ApiResponse<void>> {
-    return apiRequest<void>(`/buff-states/${id}`, {
-      method: 'DELETE',
-    });
-  },
+    // Nettoyer les sessions orphelines
+    cleanup: (): Promise<{ message: string; deletedSessions: number }> =>
+        apiRequest<{ message: string; deletedSessions: number }>('/cleanup', {
+            method: 'POST',
+        }),
 };
+
+export { ApiError };

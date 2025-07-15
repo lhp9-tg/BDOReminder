@@ -1,31 +1,31 @@
 import sqlite3 from 'sqlite3';
 import { open, Database } from 'sqlite';
-import path from 'path';
+import * as path from 'path';
 
 let db: Database | null = null;
 
 export async function getDatabase(): Promise<Database> {
-  if (db) {
+    if (db) {
+        return db;
+    }
+
+    const dbPath = process.env.NODE_ENV === 'production'
+        ? ':memory:' // En production, on utilisera Vercel Postgres
+        : path.join(process.cwd(), 'dev.db');
+
+    db = await open({
+        filename: dbPath,
+        driver: sqlite3.Database
+    });
+
+    // Initialiser les tables si nécessaire
+    await initTables(db);
+
     return db;
-  }
-
-  const dbPath = process.env.NODE_ENV === 'production' 
-    ? ':memory:' // En production, on utilisera Vercel Postgres
-    : path.join(process.cwd(), 'dev.db');
-
-  db = await open({
-    filename: dbPath,
-    driver: sqlite3.Database
-  });
-
-  // Initialiser les tables si nécessaire
-  await initTables(db);
-  
-  return db;
 }
 
 async function initTables(database: Database) {
-  await database.exec(`
+    await database.exec(`
     CREATE TABLE IF NOT EXISTS grind_sessions (
       id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
       start_time TEXT NOT NULL,

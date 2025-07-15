@@ -11,15 +11,15 @@ function App() {
     totalTime,
     currentHourCount,
     resetTrigger,
-    currentSessionId,
-    sessionError,
-    sessionLoading,
     startTimer,
     pauseTimer,
     resetTimer,
     skipBreak,
     formatTime,
-    formatTotalTime
+    formatTotalTime,
+    loading,
+    error,
+    currentSession
   } = useGrindTimer();
 
   return (
@@ -27,18 +27,41 @@ function App() {
       <div className="app-container">
         <div className="timer-container">
           <h1>BDO Grind Timer</h1>
-          
-          {/* Status de connexion */}
-          <div className="connection-status">
-            {sessionLoading && <span className="status loading">🔄 Connexion...</span>}
-            {sessionError && <span className="status error">❌ Erreur: {sessionError}</span>}
-            {!sessionLoading && !sessionError && currentSessionId && (
-              <span className="status connected">✅ Session: {currentSessionId.slice(0, 8)}</span>
-            )}
-            {!sessionLoading && !sessionError && !currentSessionId && (
-              <span className="status idle">⚪ Prêt</span>
-            )}
-          </div>
+
+          {error && (
+            <div className="error-message" style={{
+              backgroundColor: '#ffebee',
+              color: '#c62828',
+              padding: '10px',
+              borderRadius: '4px',
+              marginBottom: '15px'
+            }}>
+              ⚠️ {error}
+            </div>
+          )}
+
+          {loading && (
+            <div className="loading-indicator" style={{
+              textAlign: 'center',
+              padding: '10px',
+              color: '#666'
+            }}>
+              🔄 Chargement...
+            </div>
+          )}
+
+          {currentSession && (
+            <div className="session-info" style={{
+              backgroundColor: '#e8f5e8',
+              padding: '10px',
+              borderRadius: '4px',
+              marginBottom: '15px',
+              fontSize: '14px',
+              color: '#2e7d32'
+            }}>
+              📊 Session active: {currentSession.id.substring(0, 8)}...
+            </div>
+          )}
 
           <div className={`timer-display ${isBreakTime ? 'break-time' : ''}`}>
             <div className="current-timer">
@@ -108,7 +131,12 @@ function App() {
         </div>
 
         <div className="loot-container">
-          <LootTracker sessionCount={sessionCount} isRunning={isRunning} resetTrigger={resetTrigger} />
+          <LootTracker
+            sessionCount={sessionCount}
+            isRunning={isRunning}
+            resetTrigger={resetTrigger}
+            currentSession={currentSession}
+          />
         </div>
       </div>
     </div>

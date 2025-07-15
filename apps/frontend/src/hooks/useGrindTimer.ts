@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useGrindSessions } from './useGrindSessions';
+import { sessionsApi } from '../services/api';
+import type { SessionResponse } from '@bdogrindtimer/shared';
 
 interface TimerState {
     isRunning: boolean;
@@ -9,17 +10,12 @@ interface TimerState {
     totalTime: number;
     currentHourCount: number; // Compteur pour les 6 périodes de 10 minutes
     resetTrigger: number; // Trigger pour le reset des loots
+    currentSession: SessionResponse | null; // Session active du backend
+    loading: boolean;
+    error: string | null;
 }
 
 export const useGrindTimer = () => {
-    const {
-        currentSession,
-        createSession,
-        updateCurrentSession,
-        endCurrentSession,
-        error: sessionError,
-        isLoading: sessionLoading,
-    } = useGrindSessions();
     const [state, setState] = useState<TimerState>({
         isRunning: false,
         isBreakTime: false,
@@ -27,7 +23,10 @@ export const useGrindTimer = () => {
         sessionCount: 0,
         totalTime: 0,
         currentHourCount: 0,
-        resetTrigger: 0
+        resetTrigger: 0,
+        currentSession: null,
+        loading: false,
+        error: null
     });
 
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -88,6 +87,56 @@ export const useGrindTimer = () => {
             });
         }
     }, []);
+
+    // Créer une nouvelle session
+    const createSession = useCallback(async () => {
+        setState(prev => ({ ...prev, loading: true, error: null }));
+        try {
+            const newSession = await sessionsApi.create({
+                startTime: new Date().toISOString()
+            });
+            setState(prev => ({
+                ...prev,
+                currentSession: newSession,
+                loading: false
+            }));
+            return newSession;
+        } catch (error) {
+            console.error('Erreur lors de la création de session:', error);
+            setState(prev => ({
+                ...prev,
+                loading: false,
+                error: 'Impossible de créer une nouvelle session'
+            }));
+            return null;
+        }
+    }, []);
+
+    // Terminer la session actuelle
+    const endCurrentSession = useCallback(async () => {
+        if (!state.currentSession) return;
+
+        setState(prev => ({ ...prev, loading: true, error: null }));
+        try {
+            await sessionsApi.update(state.currentSession.id, {
+                endTime: new Date().toISOString(),
+                totalDuration: state.totalTime,
+                isActive: false
+            });
+            setState(prev => ({
+                ...prev,
+                currentSession: null,
+                loading: false
+            }));
+        } catch (error) {
+            console.error('Erreur lors de la fin de session:', error);
+            setState(prev => ({
+                ...prev,
+                loading: false,
+                error: 'Impossible de terminer la session'
+            }));
+        }
+    }, [state.currentSession, state.totalTime]);
 
     const tick = useCallback(() => {
         setState(prevState => {
@@ -164,30 +213,22 @@ export const useGrindTimer = () => {
     }, [state.isRunning, tick]);
 
     const startTimer = useCallback(async () => {
-        // Créer une nouvelle session si elle n'existe pas
-        if (!currentSession) {
-            await createSession();
+        // Si pas de session active, en créer une nouvelle
+        if (!state.currentSession) {
+            const newSession = await createSession();
+            if (!newSession) return; // Échec de création
         }
         setState(prev => ({ ...prev, isRunning: true }));
-    }, [currentSession, createSession]);
+    }, [state.currentSession, createSession]);
 
-    const pauseTimer = useCallback(async () => {
+    const pauseTimer = useCallback(() => {
         setState(prev => ({ ...prev, isRunning: false }));
-        
-        // Mettre à jour la session avec le temps total
-        if (currentSession) {
-            await updateCurrentSession({
-                totalDuration: state.totalTime,
-            });
-        }
-    }, [currentSession, updateCurrentSession, state.totalTime]);
+    }, []);
 
     const resetTimer = useCallback(async () => {
-        // Terminer la session actuelle si elle existe
-        if (currentSession) {
-            await endCurrentSession();
-        }
-        
+        // Terminer la session active avant le reset
+        await endCurrentSession();
+
         setState({
             isRunning: false,
             isBreakTime: false,
@@ -195,9 +236,12 @@ export const useGrindTimer = () => {
             sessionCount: 0,
             totalTime: 0,
             currentHourCount: 0,
-            resetTrigger: state.resetTrigger + 1 // Incrémente pour déclencher le reset du LootTracker
+            resetTrigger: state.resetTrigger + 1, // Incrémente pour déclencher le reset du LootTracker
+            currentSession: null,
+            loading: false,
+            error: null
         });
-    }, [currentSession, endCurrentSession, state.resetTrigger]);
+    }, [endCurrentSession, state.resetTrigger]);
 
     const skipBreak = useCallback(() => {
         if (state.isBreakTime) {
@@ -223,29 +267,82 @@ export const useGrindTimer = () => {
         return `${hours}h ${mins.toString().padStart(2, '0')}m`;
     }, []);
 
-    // Mettre à jour la session avec le temps total toutes les 30 secondes
+    // Charger la session active au démarrage
     useEffect(() => {
-        if (state.isRunning && currentSession && state.totalTime > 0) {
-            const updateInterval = setInterval(async () => {
-                await updateCurrentSession({
-                    totalDuration: state.totalTime,
-                });
-            }, 30000); // Toutes les 30 secondes
+        const loadActiveSession = async () => {
+            setState(prev => ({ ...prev, loading: true, error: null }));
+            try {
+                const activeSession = await sessionsApi.getActive();
+                if (activeSession) {
+                    // Utiliser totalDuration de la session backend comme source de vérité
+                    const totalSeconds = activeSession.totalDuration;
 
-            return () => clearInterval(updateInterval);
-        }
-    }, [state.isRunning, state.totalTime, currentSession, updateCurrentSession]);
+                    // Calculer le nombre de sessions complètes d'1h (6 périodes de 10min)
+                    const completedHours = Math.floor(totalSeconds / 3600);
+                    const remainingInCurrentHour = totalSeconds % 3600;
+                    const currentHourCount = Math.floor(remainingInCurrentHour / 600); // 600s = 10min
+                    const remainingInCurrentPeriod = remainingInCurrentHour % 600;
+
+                    // Si nous sommes dans une pause (après 6 périodes = 1h)
+                    const isInBreak = currentHourCount === 6 && remainingInCurrentPeriod < 300; // 300s = 5min pause
+                    const timeRemaining = isInBreak
+                        ? 300 - remainingInCurrentPeriod // Temps restant de pause
+                        : 600 - remainingInCurrentPeriod; // Temps restant de la période de 10min
+
+                    setState(prev => ({
+                        ...prev,
+                        currentSession: activeSession,
+                        isRunning: activeSession.isActive,
+                        totalTime: totalSeconds,
+                        sessionCount: completedHours,
+                        currentHourCount: isInBreak ? 0 : currentHourCount,
+                        timeRemaining: Math.max(0, timeRemaining),
+                        isBreakTime: isInBreak,
+                        loading: false
+                    }));
+                } else {
+                    setState(prev => ({ ...prev, loading: false }));
+                }
+            } catch (error) {
+                console.error('Erreur lors du chargement de la session active:', error);
+                setState(prev => ({
+                    ...prev,
+                    loading: false,
+                    error: 'Impossible de charger la session active'
+                }));
+            }
+        };
+
+        loadActiveSession();
+    }, []);
+
+    // Sauvegarder le totalTime vers le backend périodiquement
+    useEffect(() => {
+        if (!state.currentSession || !state.isRunning) return;
+
+        const saveInterval = setInterval(async () => {
+            try {
+                await sessionsApi.update(state.currentSession!.id, {
+                    totalDuration: state.totalTime,
+                    isActive: state.isRunning
+                });
+            } catch (error) {
+                console.error('Erreur lors de la sauvegarde:', error);
+            }
+        }, 10000); // Sauvegarder toutes les 10 secondes
+
+        return () => clearInterval(saveInterval);
+    }, [state.currentSession, state.isRunning, state.totalTime]);
 
     return {
         ...state,
-        currentSessionId: currentSession?.id || null,
-        sessionError,
-        sessionLoading,
         startTimer,
         pauseTimer,
         resetTimer,
         skipBreak,
         formatTime,
-        formatTotalTime
+        formatTotalTime,
+        createSession,
+        endCurrentSession
     };
 };

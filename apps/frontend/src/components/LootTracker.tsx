@@ -1,20 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
+import { lootItemsApi } from '../services/api';
+import type { SessionResponse, LootItemResponse } from '@bdogrindtimer/shared';
 import './LootTracker.css';
-
-interface LootData {
-    [sessionNumber: number]: {
-        [itemName: string]: number;
-    };
-}
-
-interface AgrisData {
-    [sessionNumber: number]: boolean;
-}
 
 interface LootTrackerProps {
     sessionCount: number;
     isRunning: boolean;
-    resetTrigger?: number; // Trigger pour déclencher le reset
+    resetTrigger?: number;
+    currentSession: SessionResponse | null;
 }
 
 const GRINDING_SPOTS = {
@@ -37,13 +30,76 @@ const GRINDING_SPOTS = {
     }
 };
 
-export const LootTracker = ({ sessionCount, isRunning, resetTrigger }: LootTrackerProps) => {
+export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSession }: LootTrackerProps) => {
     const [selectedSpot, setSelectedSpot] = useState<string>('tshira-ruins');
-    const [lootData, setLootData] = useState<LootData>({});
-    const [agrisData, setAgrisData] = useState<AgrisData>({});
+    const [lootItems, setLootItems] = useState<LootItemResponse[]>([]);
+    const [loading, setLoading] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
 
     const currentSpot = GRINDING_SPOTS[selectedSpot as keyof typeof GRINDING_SPOTS];
+
+    // Charger les loot items depuis l'API
+    const loadLootItems = useCallback(async () => {
+        if (!currentSession) return;
+        
+        setLoading(true);
+        try {
+            const items = await lootItemsApi.getBySession(currentSession.id);
+            setLootItems(items);
+        } catch (error) {
+            console.error('Erreur lors du chargement des loot items:', error);
+        } finally {
+            setLoading(false);
+        }
+    }, [currentSession]);
+
+    // Charger les items au changement de session
+    useEffect(() => {
+        loadLootItems();
+    }, [loadLootItems]);
+
+    // Créer ou mettre à jour un loot item
+    const updateLootItem = useCallback(async (itemName: string, quantity: number, agrisUsed: boolean = false) => {
+        if (!currentSession) return;
+
+        try {
+            // Chercher si l'item existe déjà
+            const existingItem = lootItems.find(item => item.itemName === itemName);
+            
+            if (existingItem) {
+                // Mettre à jour l'item existant
+                const updatedItem = await lootItemsApi.update(existingItem.id, {
+                    quantity,
+                    agrisUsed
+                });
+                setLootItems(prev => prev.map(item => 
+                    item.id === existingItem.id ? updatedItem : item
+                ));
+            } else {
+                // Créer un nouvel item
+                const newItem = await lootItemsApi.create({
+                    sessionId: currentSession.id,
+                    itemName,
+                    quantity,
+                    agrisUsed
+                });
+                setLootItems(prev => [...prev, newItem]);
+            }
+        } catch (error) {
+            console.error('Erreur lors de la mise à jour du loot item:', error);
+        }
+    }, [currentSession, lootItems]);
+
+    // Obtenir la quantité d'un item pour affichage
+    const getItemQuantity = useCallback((itemName: string) => {
+        const item = lootItems.find(item => item.itemName === itemName);
+        return item?.quantity || 0;
+    }, [lootItems]);
+
+    // Obtenir le statut agris pour affichage (simplification: une seule checkbox agris par session)
+    const getAgrisStatus = useCallback(() => {
+        return lootItems.some(item => item.agrisUsed);
+    }, [lootItems]);
 
     // Détecter le début d'une nouvelle session
     useEffect(() => {
@@ -52,94 +108,55 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger }: LootTrack
         }
     }, [isRunning, hasStarted]);
 
-    // Ajouter automatiquement une nouvelle session quand le sessionCount augmente
+    // Réinitialiser lors du reset
     useEffect(() => {
-        if (hasStarted && sessionCount > 0) {
-            setLootData(prev => {
-                if (!prev[sessionCount]) {
-                    const newSession: { [itemName: string]: number } = {};
-                    currentSpot.items.forEach(item => {
-                        newSession[item] = 0;
-                    });
-                    return {
-                        ...prev,
-                        [sessionCount]: newSession
-                    };
-                }
-                return prev;
-            });
+        if (resetTrigger) {
+            setLootItems([]);
+            setHasStarted(false);
         }
-    }, [sessionCount, hasStarted, currentSpot.items]);
+    }, [resetTrigger]);
 
-    // Initialiser la première session dès le début
-    useEffect(() => {
-        if (hasStarted && currentSpot.items.length > 0) {
-            setLootData(prev => {
-                const currentSession = sessionCount || 1;
-                if (!prev[currentSession]) {
-                    const newSession: { [itemName: string]: number } = {};
-                    currentSpot.items.forEach(item => {
-                        newSession[item] = 0;
-                    });
-                    return {
-                        ...prev,
-                        [currentSession]: newSession
-                    };
-                }
-                return prev;
-            });
-        }
-    }, [hasStarted, currentSpot.items, sessionCount]);
-
-    const updateLootValue = (sessionNumber: number, itemName: string, value: string) => {
+    const updateLootValue = async (sessionNumber: number, itemName: string, value: string) => {
         // Permettre seulement les chiffres
         const cleanValue = value.replace(/[^0-9]/g, '');
         const numValue = parseInt(cleanValue) || 0;
-        setLootData(prev => ({
-            ...prev,
-            [sessionNumber]: {
-                ...prev[sessionNumber],
-                [itemName]: numValue
-            }
-        }));
+        
+        // Utiliser l'état agris actuel lors de la mise à jour de quantité
+        const currentAgrisStatus = getAgrisStatus();
+        await updateLootItem(itemName, numValue, currentAgrisStatus);
     };
 
-    const updateAgrisValue = (sessionNumber: number, checked: boolean) => {
-        setAgrisData(prev => ({
-            ...prev,
-            [sessionNumber]: checked
-        }));
+    const updateAgrisValue = async (sessionNumber: number, checked: boolean) => {
+        // Mettre à jour tous les items de la session avec le nouveau statut agris
+        const updates = currentSpot.items.map(async (itemName) => {
+            const currentQuantity = getItemQuantity(itemName);
+            if (currentQuantity > 0) {
+                await updateLootItem(itemName, currentQuantity, checked);
+            }
+        });
+        
+        await Promise.all(updates);
     };
 
     const getSessionNumbers = () => {
-        if (!hasStarted) return [1]; // Toujours montrer session 1 au début
-        const sessions = Object.keys(lootData).map(Number).sort((a, b) => a - b);
-        const currentSession = sessionCount || 1;
-        if (!sessions.includes(currentSession)) {
-            sessions.push(currentSession);
-        }
-        return sessions.sort((a, b) => a - b);
+        // Pour l'API backend, on affiche juste la session courante
+        return [sessionCount || 1];
     };
 
-    const resetCurrentSession = useCallback(() => {
-        const currentSession = sessionCount || 1;
-
-        setLootData(prev => {
-            const newData = { ...prev };
-            if (newData[currentSession]) {
-                // Reset tous les items de la session courante à 0
-                currentSpot.items.forEach(item => {
-                    newData[currentSession][item] = 0;
-                });
-            }
-            return newData;
-        });
-
-        setAgrisData(prev => ({
-            ...prev,
-            [currentSession]: false
-        }));
-    }, [sessionCount, currentSpot.items]);
+    const resetCurrentSession = useCallback(async () => {
+        if (!currentSession) return;
+        
+        // Supprimer tous les loot items de la session courante
+        try {
+            const deletePromises = lootItems.map(item => 
+                lootItemsApi.delete(item.id)
+            );
+            await Promise.all(deletePromises);
+            setLootItems([]);
+        } catch (error) {
+            console.error('Erreur lors du reset de session:', error);
+        }
+    }, [currentSession, lootItems]);
 
     // Exposer la fonction de reset via le callback
     useEffect(() => {
@@ -215,7 +232,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger }: LootTrack
                                                 type="text"
                                                 inputMode="numeric"
                                                 pattern="[0-9]*"
-                                                value={lootData[sessionNum]?.[itemName] || 0}
+                                                value={getItemQuantity(itemName)}
                                                 onChange={(e) => updateLootValue(sessionNum, itemName, e.target.value)}
                                                 className="loot-input"
                                             />
@@ -224,7 +241,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger }: LootTrack
                                     <td className="agris-input-cell">
                                         <input
                                             type="checkbox"
-                                            checked={agrisData[sessionNum] || false}
+                                            checked={getAgrisStatus()}
                                             onChange={(e) => updateAgrisValue(sessionNum, e.target.checked)}
                                             className="agris-checkbox"
                                         />

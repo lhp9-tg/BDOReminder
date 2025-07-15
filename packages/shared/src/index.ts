@@ -1,111 +1,103 @@
-// Types partagés entre frontend et backend
+import { z } from 'zod';
 
-export interface GrindSession {
-  id: string;
-  spotName: string;
-  startTime: string;
-  endTime?: string;
-  totalMinutes: number;
-  agrisUsed: boolean;
-  sessionNumber: number;
-  createdAt: string;
-  updatedAt: string;
-}
+// ======= Types de base =======
 
-export interface LootItem {
-  id: string;
-  sessionId: string;
-  itemName: string;
-  quantity: number;
-}
+export const GrindSessionSchema = z.object({
+    id: z.string(),
+    startTime: z.string(),
+    endTime: z.string().nullable(),
+    totalDuration: z.number(),
+    isActive: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
 
-export interface BuffState {
-  id: string;
-  sessionId: string;
-  buffRepas: boolean;
-  pets: boolean;
-  buffsTente: boolean;
-  pierreAlchimie: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
+export const LootItemSchema = z.object({
+    id: z.string(),
+    sessionId: z.string(),
+    itemName: z.string(),
+    quantity: z.number(),
+    agrisUsed: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
 
-export interface GrindingSpot {
-  id: string;
-  name: string;
-  items: string[];
-}
+export const BuffStateSchema = z.object({
+    id: z.string(),
+    sessionId: z.string(),
+    buffName: z.string(),
+    isActive: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
 
-// DTOs pour les API calls
-export interface CreateSessionDTO {
-  spotName: string;
-  sessionNumber: number;
-  agrisUsed?: boolean;
-}
+// ======= Types exportés =======
 
-export interface UpdateSessionDTO {
-  endTime?: string;
-  totalMinutes?: number;
-  agrisUsed?: boolean;
-}
+export type GrindSession = z.infer<typeof GrindSessionSchema>;
+export type LootItem = z.infer<typeof LootItemSchema>;
+export type BuffState = z.infer<typeof BuffStateSchema>;
 
-export interface CreateLootItemDTO {
-  sessionId: string;
-  itemName: string;
-  quantity: number;
-}
+// ======= Schemas pour les requêtes API =======
 
-export interface UpdateLootItemDTO {
-  quantity: number;
-}
+export const CreateSessionSchema = z.object({
+    startTime: z.string().optional(),
+});
 
-export interface CreateBuffStateDTO {
-  sessionId: string;
-  buffRepas: boolean;
-  pets: boolean;
-  buffsTente: boolean;
-  pierreAlchimie: boolean;
-}
+export const UpdateSessionSchema = z.object({
+    totalDuration: z.number().optional(),
+    endTime: z.string().optional(),
+    isActive: z.boolean().optional(),
+});
 
-export interface UpdateBuffStateDTO {
-  buffRepas?: boolean;
-  pets?: boolean;
-  buffsTente?: boolean;
-  pierreAlchimie?: boolean;
-}
+export const CreateLootItemSchema = z.object({
+    sessionId: z.string(),
+    itemName: z.string(),
+    quantity: z.number().positive(),
+    agrisUsed: z.boolean().optional().default(false),
+});
 
-// Réponses API
-export interface SessionWithDetails extends GrindSession {
-  lootItems: LootItem[];
-  buffState?: BuffState;
-}
+export const UpdateLootItemSchema = z.object({
+    quantity: z.number().positive().optional(),
+    agrisUsed: z.boolean().optional(),
+});
 
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
+export const CreateBuffStateSchema = z.object({
+    sessionId: z.string(),
+    buffName: z.string(),
+    isActive: z.boolean(),
+});
 
-// Constantes
-export const GRINDING_SPOTS: GrindingSpot[] = [
-  {
-    id: 'tshira-ruins',
-    name: 'Ruines de Tshira',
-    items: [
-      'Viande de serpent',
-      'Viande de scorpion',
-      'Gemme noire',
-      'Éclat de cristal noir tranchant'
-    ]
-  },
-  {
-    id: 'gorgo-rocky-belt',
-    name: 'Ceinture rocheuse de Gorgo',
-    items: []
-  },
-  {
-    id: 'ancado-coast',
-    name: "Côte d'Ancado",
-    items: []
-  }
-];
+export const UpdateBuffStateSchema = z.object({
+    isActive: z.boolean(),
+});
+
+// ======= Types des requêtes API =======
+
+export type CreateSessionRequest = z.infer<typeof CreateSessionSchema>;
+export type UpdateSessionRequest = z.infer<typeof UpdateSessionSchema>;
+export type CreateLootItemRequest = z.infer<typeof CreateLootItemSchema>;
+export type UpdateLootItemRequest = z.infer<typeof UpdateLootItemSchema>;
+export type CreateBuffStateRequest = z.infer<typeof CreateBuffStateSchema>;
+export type UpdateBuffStateRequest = z.infer<typeof UpdateBuffStateSchema>;
+
+// ======= Réponses API =======
+
+export const ApiErrorSchema = z.object({
+    error: z.string(),
+    details: z.string().optional(),
+});
+
+export const SessionResponseSchema = GrindSessionSchema;
+export const SessionsResponseSchema = z.array(GrindSessionSchema);
+export const LootItemResponseSchema = LootItemSchema;
+export const LootItemsResponseSchema = z.array(LootItemSchema);
+export const BuffStateResponseSchema = BuffStateSchema;
+export const BuffStatesResponseSchema = z.array(BuffStateSchema);
+
+export type ApiError = z.infer<typeof ApiErrorSchema>;
+export type SessionResponse = z.infer<typeof SessionResponseSchema>;
+export type SessionsResponse = z.infer<typeof SessionsResponseSchema>;
+export type LootItemResponse = z.infer<typeof LootItemResponseSchema>;
+export type LootItemsResponse = z.infer<typeof LootItemsResponseSchema>;
+export type BuffStateResponse = z.infer<typeof BuffStateResponseSchema>;
+export type BuffStatesResponse = z.infer<typeof BuffStatesResponseSchema>;
