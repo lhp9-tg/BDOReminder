@@ -191,6 +191,21 @@ export const useGrindTimer = () => {
         }
     }, []);
 
+    const skipBreak = useCallback(() => {
+        if (state.isBreakTime) {
+            playStartSound();
+            setState(prev => ({
+                ...prev,
+                isBreakTime: false,
+                timeRemaining: 10 * 60, // Reprendre avec une nouvelle session de 10 minutes
+                isRunning: true
+            }));
+            if (workerRef.current) {
+                workerRef.current.postMessage({ type: 'START' });
+            }
+        }
+    }, [state.isBreakTime, playStartSound]);
+
     const formatTime = useCallback((seconds: number): string => {
         const mins = Math.floor(seconds / 60);
         const secs = seconds % 60;
@@ -208,6 +223,7 @@ export const useGrindTimer = () => {
         startTimer,
         pauseTimer,
         resetTimer,
+        skipBreak,
         formatTime,
         formatTotalTime
     };
