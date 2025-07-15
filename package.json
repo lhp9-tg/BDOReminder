@@ -1,31 +1,18 @@
 {
-  "name": "bdogrindtimer",
+  "name": "bdogrindtimer-monorepo",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "sql.js": "^1.13.0"
+    "dev": "npm run dev --workspace=@bdogrindtimer/frontend",
+    "dev:backend": "npm run dev --workspace=@bdogrindtimer/backend",
+    "build": "npm run build --workspace=@bdogrindtimer/shared && npm run build --workspace=@bdogrindtimer/frontend && npm run build --workspace=@bdogrindtimer/backend",
+    "build:shared": "npm run build --workspace=@bdogrindtimer/shared",
+    "install:all": "npm install && npm install --workspace=@bdogrindtimer/frontend && npm install --workspace=@bdogrindtimer/backend && npm install --workspace=@bdogrindtimer/shared"
   },
   "devDependencies": {
-    "@eslint/js": "^9.30.1",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "@types/sql.js": "^1.4.9",
-    "@vitejs/plugin-react": "^4.6.0",
-    "eslint": "^9.30.1",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "eslint-plugin-react-refresh": "^0.4.20",
-    "globals": "^16.3.0",
-    "typescript": "~5.8.3",
-    "typescript-eslint": "^8.35.1",
-    "vite": "^7.0.4"
+    "typescript": "^5.3.3"
   }
 }

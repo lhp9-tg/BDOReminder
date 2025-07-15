@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.ts","./src/timer.ts","./src/vite-env.d.ts","./src/components/loottracker.tsx","./src/components/sessionhistory.tsx","./src/hooks/usegrindtimer.ts","./src/hooks/usesessiondata.ts","./src/services/database.ts"],"version":"5.7.3"}
