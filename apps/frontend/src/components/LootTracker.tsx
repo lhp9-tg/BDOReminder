@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { lootItemsApi } from '../services/api';
-import type { SessionResponse, LootItemResponse } from '@bdogrindtimer/shared';
+import { lootItemsApi, buffStatesApi } from '../services/api';
+import type { SessionResponse, LootItemResponse, BuffStateResponse } from '@bdogrindtimer/shared';
 import './LootTracker.css';
 
 interface LootTrackerProps {
@@ -35,6 +35,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
     const [lootItems, setLootItems] = useState<LootItemResponse[]>([]);
     const [loading, setLoading] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
+    const [agrisActive, setAgrisActive] = useState(false);
 
     const currentSpot = GRINDING_SPOTS[selectedSpot as keyof typeof GRINDING_SPOTS];
 
@@ -46,6 +47,11 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         try {
             const items = await lootItemsApi.getBySession(currentSession.id);
             setLootItems(items);
+
+            // Charger aussi le statut Agris depuis l'API buff-states
+            const buffStates = await buffStatesApi.getBySession(currentSession.id);
+            const agrisBuff = buffStates.find(buff => buff.buffName === 'agris');
+            setAgrisActive(agrisBuff?.isActive ?? false);
         } catch (error) {
             console.error('Erreur lors du chargement des loot items:', error);
         } finally {
@@ -58,8 +64,8 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         loadLootItems();
     }, [loadLootItems]);
 
-    // Créer ou mettre à jour un loot item
-    const updateLootItem = useCallback(async (itemName: string, quantity: number, agrisUsed: boolean = false) => {
+    // Créer ou mettre à jour un loot item (sans agris, c'est géré au niveau session maintenant)
+    const updateLootItem = useCallback(async (itemName: string, quantity: number) => {
         if (!currentSession) return;
 
         try {
@@ -67,21 +73,21 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
             const existingItem = lootItems.find(item => item.itemName === itemName);
             
             if (existingItem) {
-                // Mettre à jour l'item existant
+                // Mettre à jour l'item existant (garder l'ancien agris pour compatibilité backend)
                 const updatedItem = await lootItemsApi.update(existingItem.id, {
                     quantity,
-                    agrisUsed
+                    agrisUsed: existingItem.agrisUsed // Garder l'ancienne valeur
                 });
                 setLootItems(prev => prev.map(item => 
                     item.id === existingItem.id ? updatedItem : item
                 ));
             } else {
-                // Créer un nouvel item
+                // Créer un nouvel item (agris défaut à false, géré au niveau session)
                 const newItem = await lootItemsApi.create({
                     sessionId: currentSession.id,
                     itemName,
                     quantity,
-                    agrisUsed
+                    agrisUsed: false // Valeur par défaut, ignorée
                 });
                 setLootItems(prev => [...prev, newItem]);
             }
@@ -96,23 +102,19 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         return item?.quantity || 0;
     }, [lootItems]);
 
-    // Obtenir le statut agris pour affichage (simplification: une seule checkbox agris par session)
-    const getAgrisStatus = useCallback(() => {
-        return lootItems.some(item => item.agrisUsed);
-    }, [lootItems]);
-
     // Détecter le début d'une nouvelle session
     useEffect(() => {
-        if (isRunning && !hasStarted) {
+        if (currentSession && !hasStarted) {
             setHasStarted(true);
         }
-    }, [isRunning, hasStarted]);
+    }, [currentSession, hasStarted]);
 
     // Réinitialiser lors du reset
     useEffect(() => {
         if (resetTrigger) {
             setLootItems([]);
             setHasStarted(false);
+            setAgrisActive(false); // Reset aussi l'état Agris
         }
     }, [resetTrigger]);
 
@@ -121,21 +123,25 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
         const cleanValue = value.replace(/[^0-9]/g, '');
         const numValue = parseInt(cleanValue) || 0;
         
-        // Utiliser l'état agris actuel lors de la mise à jour de quantité
-        const currentAgrisStatus = getAgrisStatus();
-        await updateLootItem(itemName, numValue, currentAgrisStatus);
+        await updateLootItem(itemName, numValue);
     };
 
     const updateAgrisValue = async (sessionNumber: number, checked: boolean) => {
-        // Mettre à jour tous les items de la session avec le nouveau statut agris
-        const updates = currentSpot.items.map(async (itemName) => {
-            const currentQuantity = getItemQuantity(itemName);
-            if (currentQuantity > 0) {
-                await updateLootItem(itemName, currentQuantity, checked);
-            }
-        });
+        if (!currentSession) return;
         
-        await Promise.all(updates);
+        try {
+            // Mettre à jour le buff state Agris au niveau session
+            await buffStatesApi.createOrUpdate({
+                sessionId: currentSession.id,
+                buffName: 'agris',
+                isActive: checked
+            });
+            
+            // Mettre à jour l'état local
+            setAgrisActive(checked);
+        } catch (error) {
+            console.error('Erreur lors de la mise à jour du statut Agris:', error);
+        }
     };
 
     const getSessionNumbers = () => {
@@ -241,7 +247,7 @@ export const LootTracker = ({ sessionCount, isRunning, resetTrigger, currentSess
                                     <td className="agris-input-cell">
                                         <input
                                             type="checkbox"
-                                            checked={getAgrisStatus()}
+                                            checked={agrisActive}
                                             onChange={(e) => updateAgrisValue(sessionNum, e.target.checked)}
                                             className="agris-checkbox"
                                         />

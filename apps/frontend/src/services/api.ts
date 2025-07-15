@@ -3,10 +3,13 @@ import {
     type UpdateSessionRequest,
     type CreateLootItemRequest,
     type UpdateLootItemRequest,
+    type CreateBuffStateRequest,
     type SessionResponse,
     type SessionsResponse,
     type LootItemResponse,
     type LootItemsResponse,
+    type BuffStateResponse,
+    type BuffStatesResponse,
 } from '@bdogrindtimer/shared';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -56,6 +59,10 @@ export const sessionsApi = {
     getActive: (): Promise<SessionResponse | null> =>
         apiRequest<SessionResponse | null>('/sessions/active'),
 
+    // Récupérer la dernière session (active ou non)
+    getLatest: (): Promise<SessionResponse | null> =>
+        apiRequest<SessionResponse | null>('/sessions/latest'),
+
     // Créer une nouvelle session
     create: (data: CreateSessionRequest = {}): Promise<SessionResponse> =>
         apiRequest<SessionResponse>('/sessions', {
@@ -102,6 +109,21 @@ export const lootItemsApi = {
     delete: (id: string): Promise<null> =>
         apiRequest<null>(`/loot-items/${id}`, {
             method: 'DELETE',
+        }),
+};
+
+// ======= API Buff States =======
+
+export const buffStatesApi = {
+    // Récupérer les buff states d'une session
+    getBySession: (sessionId: string): Promise<BuffStatesResponse> =>
+        apiRequest<BuffStatesResponse>(`/buff-states?sessionId=${sessionId}`),
+
+    // Créer ou mettre à jour un buff state
+    createOrUpdate: (data: CreateBuffStateRequest): Promise<BuffStateResponse> =>
+        apiRequest<BuffStateResponse>('/buff-states', {
+            method: 'POST',
+            body: JSON.stringify(data),
         }),
 };
 

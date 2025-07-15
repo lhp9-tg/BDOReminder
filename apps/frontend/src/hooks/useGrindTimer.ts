@@ -219,11 +219,35 @@ export const useGrindTimer = () => {
             if (!newSession) return; // Échec de création
         }
         setState(prev => ({ ...prev, isRunning: true }));
-    }, [state.currentSession, createSession]);
+        
+        // Mettre à jour immédiatement le statut dans le backend
+        if (state.currentSession) {
+            try {
+                await sessionsApi.update(state.currentSession.id, {
+                    isActive: true,
+                    totalDuration: state.totalTime
+                });
+            } catch (error) {
+                console.error('Erreur lors de la mise à jour de démarrage:', error);
+            }
+        }
+    }, [state.currentSession, createSession, state.totalTime]);
 
-    const pauseTimer = useCallback(() => {
+    const pauseTimer = useCallback(async () => {
         setState(prev => ({ ...prev, isRunning: false }));
-    }, []);
+        
+        // Sauvegarder immédiatement lors de la pause
+        if (state.currentSession) {
+            try {
+                await sessionsApi.update(state.currentSession.id, {
+                    totalDuration: state.totalTime,
+                    isActive: false
+                });
+            } catch (error) {
+                console.error('Erreur lors de la sauvegarde de pause:', error);
+            }
+        }
+    }, [state.currentSession, state.totalTime]);
 
     const resetTimer = useCallback(async () => {
         // Terminer la session active avant le reset
@@ -272,31 +296,56 @@ export const useGrindTimer = () => {
         const loadActiveSession = async () => {
             setState(prev => ({ ...prev, loading: true, error: null }));
             try {
-                const activeSession = await sessionsApi.getActive();
-                if (activeSession) {
+                // Charger la session active (l'endpoint /active a été modifié pour inclure les sessions en pause)
+                const latestSession = await sessionsApi.getActive();
+                if (latestSession) {
                     // Utiliser totalDuration de la session backend comme source de vérité
-                    const totalSeconds = activeSession.totalDuration;
+                    const totalSeconds = latestSession.totalDuration;
 
-                    // Calculer le nombre de sessions complètes d'1h (6 périodes de 10min)
+                    // Calculer les sessions d'1h complètes (3600s chacune)
                     const completedHours = Math.floor(totalSeconds / 3600);
-                    const remainingInCurrentHour = totalSeconds % 3600;
-                    const currentHourCount = Math.floor(remainingInCurrentHour / 600); // 600s = 10min
-                    const remainingInCurrentPeriod = remainingInCurrentHour % 600;
-
-                    // Si nous sommes dans une pause (après 6 périodes = 1h)
-                    const isInBreak = currentHourCount === 6 && remainingInCurrentPeriod < 300; // 300s = 5min pause
-                    const timeRemaining = isInBreak
-                        ? 300 - remainingInCurrentPeriod // Temps restant de pause
-                        : 600 - remainingInCurrentPeriod; // Temps restant de la période de 10min
+                    const secondsInCurrentHour = totalSeconds % 3600;
+                    
+                    // Dans chaque heure : 6 périodes de 10min (600s) + 1 pause de 5min (300s)
+                    // Total par heure : 6*600 + 300 = 3900s, mais on compte seulement 3600s (1h effective)
+                    // Les pauses ne comptent pas dans le temps total
+                    
+                    // Calculer combien de périodes complètes de 10min dans l'heure actuelle
+                    const completedPeriodsInHour = Math.floor(secondsInCurrentHour / 600);
+                    const secondsInCurrentPeriod = secondsInCurrentHour % 600;
+                    
+                    let isInBreak = false;
+                    let timeRemaining: number;
+                    let currentHourCount: number;
+                    
+                    if (completedPeriodsInHour >= 6) {
+                        // On a fait 6 périodes, donc on est en pause
+                        isInBreak = true;
+                        currentHourCount = 6; // On affiche qu'on a complété 6 périodes
+                        timeRemaining = 300; // 5 minutes de pause complètes
+                        
+                        // Note: La pause ne consomme pas de temps du totalDuration
+                        // donc on reste en pause jusqu'à ce que l'utilisateur skip ou que ça se termine naturellement
+                    } else {
+                        // On est dans une période normale de 10 minutes
+                        isInBreak = false;
+                        currentHourCount = completedPeriodsInHour;
+                        timeRemaining = 600 - secondsInCurrentPeriod; // Temps restant dans la période actuelle
+                        
+                        // Si on a exactement fini une période, on démarre la suivante
+                        if (timeRemaining === 0) {
+                            timeRemaining = 600;
+                        }
+                    }
 
                     setState(prev => ({
                         ...prev,
-                        currentSession: activeSession,
-                        isRunning: activeSession.isActive,
+                        currentSession: latestSession,
+                        isRunning: latestSession.isActive,
                         totalTime: totalSeconds,
                         sessionCount: completedHours,
-                        currentHourCount: isInBreak ? 0 : currentHourCount,
-                        timeRemaining: Math.max(0, timeRemaining),
+                        currentHourCount: currentHourCount,
+                        timeRemaining: timeRemaining,
                         isBreakTime: isInBreak,
                         loading: false
                     }));
@@ -329,7 +378,7 @@ export const useGrindTimer = () => {
             } catch (error) {
                 console.error('Erreur lors de la sauvegarde:', error);
             }
-        }, 10000); // Sauvegarder toutes les 10 secondes
+        }, 5000); // Sauvegarder toutes les 5 secondes
 
         return () => clearInterval(saveInterval);
     }, [state.currentSession, state.isRunning, state.totalTime]);

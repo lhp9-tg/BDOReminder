@@ -45,11 +45,11 @@ app.get('/api/sessions', async (req, res) => {
     }
 });
 
-// GET /api/sessions/active - Récupérer la session active
+// GET /api/sessions/active - Récupérer la session active (ou la dernière session si aucune active)
 app.get('/api/sessions/active', async (req, res) => {
     try {
         const db = await getDatabase();
-        const session = await db.get(`
+        let session = await db.get(`
       SELECT 
         id,
         start_time as startTime,
@@ -64,9 +64,53 @@ app.get('/api/sessions/active', async (req, res) => {
       LIMIT 1
     `);
 
+        // Si aucune session active, récupérer la dernière session non terminée
+        if (!session) {
+            session = await db.get(`
+        SELECT 
+          id,
+          start_time as startTime,
+          end_time as endTime,
+          total_duration as totalDuration,
+          is_active as isActive,
+          created_at as createdAt,
+          updated_at as updatedAt
+        FROM grind_sessions 
+        WHERE end_time IS NULL
+        ORDER BY created_at DESC
+        LIMIT 1
+      `);
+        }
+
         res.json(session || null);
     } catch (error) {
         console.error('Erreur lors de la récupération de la session active:', error);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// GET /api/sessions/latest - Récupérer la dernière session (active ou non)
+app.get('/api/sessions/latest', async (req, res) => {
+    try {
+        const db = await getDatabase();
+        const session = await db.get(`
+      SELECT 
+        id,
+        start_time as startTime,
+        end_time as endTime,
+        total_duration as totalDuration,
+        is_active as isActive,
+        created_at as createdAt,
+        updated_at as updatedAt
+      FROM grind_sessions 
+      WHERE end_time IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1
+    `);
+
+        res.json(session || null);
+    } catch (error) {
+        console.error('Erreur lors de la récupération de la dernière session:', error);
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });
@@ -339,6 +383,73 @@ app.delete('/api/loot-items/:id', async (req, res) => {
     } catch (error) {
         console.error('Erreur lors de la suppression d\'item:', error);
         res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// ======= Routes Buff States =======
+
+// GET /api/buff-states?sessionId=... - Récupérer les buff states d'une session
+app.get('/api/buff-states', async (req, res) => {
+    try {
+        const sessionId = req.query.sessionId as string;
+        if (!sessionId) {
+            return res.status(400).json({ error: 'sessionId est requis' });
+        }
+
+        const db = await getDatabase();
+        const buffStates = await db.all(`
+      SELECT 
+        id,
+        session_id as sessionId,
+        buff_name as buffName,
+        is_active as isActive,
+        created_at as createdAt,
+        updated_at as updatedAt
+      FROM buff_states 
+      WHERE session_id = ?
+      ORDER BY buff_name
+    `, [sessionId]);
+
+        res.json(buffStates);
+    } catch (error) {
+        console.error('Erreur lors de la récupération des buff states:', error);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// POST /api/buff-states - Créer ou mettre à jour un buff state
+app.post('/api/buff-states', async (req, res) => {
+    try {
+        const validatedData = CreateBuffStateSchema.parse(req.body);
+        const db = await getDatabase();
+
+        // Utiliser INSERT OR REPLACE pour créer ou mettre à jour
+        await db.run(`
+      INSERT OR REPLACE INTO buff_states (session_id, buff_name, is_active)
+      VALUES (?, ?, ?)
+    `, [validatedData.sessionId, validatedData.buffName, validatedData.isActive ? 1 : 0]);
+
+        // Récupérer le buff state créé/mis à jour
+        const buffState = await db.get(`
+      SELECT 
+        id,
+        session_id as sessionId,
+        buff_name as buffName,
+        is_active as isActive,
+        created_at as createdAt,
+        updated_at as updatedAt
+      FROM buff_states 
+      WHERE session_id = ? AND buff_name = ?
+    `, [validatedData.sessionId, validatedData.buffName]);
+
+        res.status(201).json(buffState);
+    } catch (error) {
+        console.error('Erreur lors de la création du buff state:', error);
+        if (error instanceof Error && 'issues' in error) {
+            res.status(400).json({ error: 'Données invalides', details: error.message });
+        } else {
+            res.status(500).json({ error: 'Erreur serveur' });
+        }
     }
 });
 
