@@ -11,11 +11,11 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd apps/frontend && npm run dev",
     "dev:backend": "cd apps/backend && npm run dev",
-    "build": "npm run install:all && npm run build:shared && npm run build:frontend",
+    "build": "npm run install:all && npm run build:shared && npm run build:frontend && npm run build:backend",
     "install:all": "npm install && cd packages/shared && npm install && cd ../../apps/frontend && npm install && cd ../backend && npm install && cd ../..",
     "build:shared": "echo 'Building shared package...' && cd packages/shared && npm run build && echo 'Shared package built!'",
     "build:frontend": "echo 'Building frontend...' && cd apps/frontend && npm run build && echo 'Frontend built!'",
-    "build:backend": "cd apps/backend && npm run build",
+    "build:backend": "echo 'Building backend...' && cd apps/backend && npm run build && echo 'Backend built!'",
     "build:all": "npm run build:shared && npm run build:frontend && npm run build:backend",
     "lint": "eslint .",
     "preview": "vite preview"

@@ -10,7 +10,7 @@ const app = express();
 
 // Configuration CORS pour production
 const corsOptions = {
-    origin: process.env.NODE_ENV === 'production' 
+    origin: process.env.NODE_ENV === 'production'
         ? ['https://your-domain.vercel.app'] // Remplacez par votre domaine Vercel
         : ['http://localhost:5173', 'http://localhost:3000'],
     credentials: true
@@ -24,7 +24,7 @@ let db: Database | null = null;
 // Initialisation de la base de données
 async function initDatabase() {
     if (db) return db;
-    
+
     db = await open({
         filename: process.env.NODE_ENV === 'production' ? '/tmp/database.db' : './database.db',
         driver: sqlite3.Database
@@ -72,14 +72,14 @@ app.get('/api/sessions', async (req, res) => {
     try {
         const db = await initDatabase();
         const { page = '1', limit = '10', location } = req.query;
-        
+
         const pageNum = parseInt(page as string);
         const limitNum = parseInt(limit as string);
         const offset = (pageNum - 1) * limitNum;
 
         let whereClause = '';
         let params: any[] = [];
-        
+
         if (location) {
             whereClause = 'WHERE location = ?';
             params.push(location);
@@ -129,9 +129,9 @@ app.post('/api/sessions', async (req, res) => {
     try {
         const sessionData = CreateSessionSchema.parse(req.body);
         const db = await initDatabase();
-        
+
         const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        
+
         await db.run(
             'INSERT INTO sessions (id, location, startTime, isActive) VALUES (?, ?, ?, ?)',
             [sessionId, sessionData.location, sessionData.startTime || new Date().toISOString(), true]
@@ -153,7 +153,7 @@ app.put('/api/sessions/:id', async (req, res) => {
     try {
         const sessionData = UpdateSessionSchema.parse(req.body);
         const db = await initDatabase();
-        
+
         await db.run(
             'UPDATE sessions SET location = COALESCE(?, location), startTime = COALESCE(?, startTime), endTime = COALESCE(?, endTime), isActive = COALESCE(?, isActive), updatedAt = CURRENT_TIMESTAMP WHERE id = ?',
             [sessionData.location, sessionData.startTime, sessionData.endTime, sessionData.isActive, req.params.id]
@@ -178,11 +178,11 @@ app.delete('/api/sessions/:id', async (req, res) => {
     try {
         const db = await initDatabase();
         const result = await db.run('DELETE FROM sessions WHERE id = ?', [req.params.id]);
-        
+
         if (result.changes === 0) {
             return res.status(404).json({ error: 'Session non trouvée' });
         }
-        
+
         res.status(204).send();
     } catch (error) {
         console.error('Erreur lors de la suppression de session:', error);
@@ -209,9 +209,9 @@ app.post('/api/loot-items', async (req, res) => {
     try {
         const lootItemData = CreateLootItemSchema.parse(req.body);
         const db = await initDatabase();
-        
+
         const lootItemId = `loot_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        
+
         await db.run(
             'INSERT INTO loot_items (id, sessionId, itemName, quantity, agrisUsed) VALUES (?, ?, ?, ?, ?)',
             [lootItemId, lootItemData.sessionId, lootItemData.itemName, lootItemData.quantity, lootItemData.agrisUsed || false]
@@ -233,7 +233,7 @@ app.put('/api/loot-items/:id', async (req, res) => {
     try {
         const lootItemData = UpdateLootItemSchema.parse(req.body);
         const db = await initDatabase();
-        
+
         await db.run(
             'UPDATE loot_items SET quantity = COALESCE(?, quantity), agrisUsed = COALESCE(?, agrisUsed) WHERE id = ?',
             [lootItemData.quantity, lootItemData.agrisUsed, req.params.id]
@@ -258,11 +258,11 @@ app.delete('/api/loot-items/:id', async (req, res) => {
     try {
         const db = await initDatabase();
         const result = await db.run('DELETE FROM loot_items WHERE id = ?', [req.params.id]);
-        
+
         if (result.changes === 0) {
             return res.status(404).json({ error: 'Loot item non trouvé' });
         }
-        
+
         res.status(204).send();
     } catch (error) {
         console.error('Erreur lors de la suppression de loot item:', error);
@@ -289,16 +289,16 @@ app.post('/api/buff-states', async (req, res) => {
     try {
         const buffStateData = CreateBuffStateSchema.parse(req.body);
         const db = await initDatabase();
-        
+
         const buffStateId = `buff_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        
+
         // Utiliser INSERT OR REPLACE pour gérer l'unicité
         await db.run(`
             INSERT OR REPLACE INTO buff_states (id, sessionId, buffName, isActive, updatedAt) 
             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
         `, [buffStateId, buffStateData.sessionId, buffStateData.buffName, buffStateData.isActive]);
 
-        const buffState = await db.get('SELECT * FROM buff_states WHERE sessionId = ? AND buffName = ?', 
+        const buffState = await db.get('SELECT * FROM buff_states WHERE sessionId = ? AND buffName = ?',
             [buffStateData.sessionId, buffStateData.buffName]);
         res.status(201).json(buffState);
     } catch (error) {
