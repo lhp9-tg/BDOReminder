@@ -1,21 +1,8 @@
 version: '3.8'
 
-service  frontend:
+services:
+  backend:
     build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    ports:
-      - "8080:80"
-    depends_on:
-      - backend
-    restart: unless-stopped
-    environment:
-      - VITE_API_URL=https://bdo-tracker.thomas-gouel.fr/api
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost"]
-      interval: 30s
-      timeout: 10s
-      retries: 3  build:
       context: .
       dockerfile: Dockerfile.backend
     ports:
@@ -24,7 +11,7 @@ service  frontend:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_PATH=/app/data/database.db
-      - FRONTEND_URL=http://localhost
+      - FRONTEND_URL=https://bdo-tracker.thomas-gouel.fr
     volumes:
       - backend_data:/app/data
     restart: unless-stopped
@@ -44,7 +31,7 @@ service  frontend:
       - backend
     restart: unless-stopped
     environment:
-      - VITE_API_URL=http://localhost:3001
+      - VITE_API_URL=https://bdo-tracker.thomas-gouel.fr/api
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost"]
       interval: 30s
