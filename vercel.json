@@ -4,13 +4,6 @@
     {
       "src": "apps/backend/src/server.ts",
       "use": "@vercel/node"
-    },
-    {
-      "src": "apps/frontend/package.json",
-      "use": "@vercel/static-build",
-      "config": {
-        "distDir": "dist"
-      }
     }
   ],
   "routes": [

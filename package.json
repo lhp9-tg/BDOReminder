@@ -11,10 +11,11 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd apps/frontend && npm run dev",
     "dev:backend": "cd apps/backend && npm run dev",
-    "build": "npm run build:shared && npm run build:frontend && npm run build:backend",
+    "build": "echo 'Building shared...' && npm run build:shared && echo 'Building frontend...' && npm run build:frontend && echo 'Building backend...' && npm run build:backend && echo 'Build complete!'",
     "build:shared": "cd packages/shared && npm run build",
     "build:frontend": "cd apps/frontend && npm run build",
     "build:backend": "cd apps/backend && npm run build",
+    "vercel-build": "npm run build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
