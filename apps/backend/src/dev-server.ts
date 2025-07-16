@@ -239,17 +239,17 @@ app.get('/api/sessions/paginated', async (req, res) => {
         const page = parseInt(req.query.page as string) || 1;
         const limit = parseInt(req.query.limit as string) || 10;
         const location = req.query.location as string;
-        
+
         const offset = (page - 1) * limit;
-        
+
         let whereClause = '';
         const params: any[] = [];
-        
+
         if (location) {
             whereClause = 'WHERE location = ?';
             params.push(location);
         }
-        
+
         // Récupérer les sessions avec pagination
         const sessions = await db.all(`
             SELECT 
@@ -266,17 +266,17 @@ app.get('/api/sessions/paginated', async (req, res) => {
             ORDER BY created_at DESC
             LIMIT ? OFFSET ?
         `, [...params, limit, offset]);
-        
+
         // Compter le total pour la pagination
         const countResult = await db.get(`
             SELECT COUNT(*) as total 
             FROM grind_sessions 
             ${whereClause}
         `, params);
-        
+
         const total = countResult.total;
         const totalPages = Math.ceil(total / limit);
-        
+
         res.json({
             sessions,
             pagination: {
@@ -302,11 +302,11 @@ app.delete('/api/sessions/:id', async (req, res) => {
 
         // Vérifier que la session n'est pas active
         const session = await db.get('SELECT is_active FROM grind_sessions WHERE id = ?', [sessionId]);
-        
+
         if (!session) {
             return res.status(404).json({ error: 'Session non trouvée' });
         }
-        
+
         if (session.is_active) {
             return res.status(400).json({ error: 'Impossible de supprimer une session active' });
         }

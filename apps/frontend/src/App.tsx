@@ -132,10 +132,7 @@ function App() {
 
         <div className="loot-container">
           <LootTracker
-            sessionCount={sessionCount}
-            isRunning={isRunning}
             resetTrigger={resetTrigger}
-            currentSession={currentSession}
           />
         </div>
       </div>

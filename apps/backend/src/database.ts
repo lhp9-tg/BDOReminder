@@ -65,10 +65,10 @@ async function initTables(database: Database) {
     CREATE INDEX IF NOT EXISTS idx_grind_sessions_location ON grind_sessions(location);
   `);
 
-  // Migration pour ajouter la colonne location si elle n'existe pas
-  try {
-    await database.exec(`ALTER TABLE grind_sessions ADD COLUMN location TEXT DEFAULT 'tshira-ruins'`);
-  } catch (error) {
-    // La colonne existe déjà, ignorer l'erreur
-  }
+    // Migration pour ajouter la colonne location si elle n'existe pas
+    try {
+        await database.exec(`ALTER TABLE grind_sessions ADD COLUMN location TEXT DEFAULT 'tshira-ruins'`);
+    } catch (error) {
+        // La colonne existe déjà, ignorer l'erreur
+    }
 }

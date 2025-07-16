@@ -189,6 +189,29 @@
     border-color: #adb5bd;
 }
 
+/* Styles pour les champs en lecture seule */
+.loot-input.readonly {
+    background-color: #f8f9fa;
+    color: #6c757d;
+    cursor: not-allowed;
+    border-color: #dee2e6;
+}
+
+.loot-input.readonly:focus {
+    box-shadow: none;
+    border-color: #dee2e6;
+}
+
+.agris-checkbox.disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.agris-checkbox.disabled+label {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 /* Responsive design */
 @media (max-width: 768px) {
     .loot-tracker {
