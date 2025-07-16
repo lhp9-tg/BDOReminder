@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "buildCommand": "cd packages/shared && npm run build && cd ../../apps/frontend && npm run build",
+  "buildCommand": "cd apps/frontend && npm run build:with-shared",
   "outputDirectory": "apps/frontend/dist",
   "installCommand": "npm install",
   "builds": [
