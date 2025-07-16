@@ -21,7 +21,7 @@ export const useGrindTimer = () => {
         resetTrigger: 0
     });
 
-    const intervalRef = useRef<number | null>(null);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const snapAudioRef = useRef<HTMLAudioElement | null>(null);
     const endAudioRef = useRef<HTMLAudioElement | null>(null);
     const startAudioRef = useRef<HTMLAudioElement | null>(null);

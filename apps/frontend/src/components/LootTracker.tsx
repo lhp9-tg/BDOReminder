@@ -5,6 +5,7 @@ import './LootTracker.css';
 
 interface LootTrackerProps {
     resetTrigger?: number;
+    sessionCreatedTrigger?: number;
 }
 
 const GRINDING_SPOTS = {
@@ -27,7 +28,7 @@ const GRINDING_SPOTS = {
     }
 };
 
-export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
+export const LootTracker = ({ resetTrigger, sessionCreatedTrigger }: LootTrackerProps) => {
     const [selectedSpot, setSelectedSpot] = useState<string>('tshira-ruins');
     const [sessions, setSessions] = useState<SessionResponse[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
@@ -65,6 +66,12 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
 
             setSessions(finalSessions);
             setTotalPages(response.pagination.totalPages);
+
+            // Si on est sur une page vide et qu'il y a des pages précédentes, revenir à la page précédente
+            if (finalSessions.length === 0 && currentPage > 1 && response.pagination.totalPages > 0) {
+                setCurrentPage(Math.min(currentPage - 1, response.pagination.totalPages));
+                return; // Ne pas charger les données de loot, on va recharger avec la nouvelle page
+            }
 
             // Charger les données de loot pour toutes les sessions
             await loadLootData(finalSessions);
@@ -133,10 +140,21 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
         loadSessions();
     }, [loadSessions]);
 
+    // Recharger les sessions quand une nouvelle session est créée
+    useEffect(() => {
+        if (sessionCreatedTrigger) {
+            console.log('Nouvelle session créée, rechargement des sessions...');
+            loadSessions();
+        }
+    }, [sessionCreatedTrigger, loadSessions]);
+
     // Modifier la condition hasStarted pour utiliser les sessions ou la session active
     useEffect(() => {
         if (sessions.length > 0 || activeSession) {
             setHasStarted(true);
+        } else {
+            // Si plus aucune session et pas de session active, remettre à false
+            setHasStarted(false);
         }
     }, [sessions, activeSession]);
 
@@ -274,6 +292,85 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
         return activeSession?.id === sessionId;
     };
 
+    // Supprimer une session terminée
+    const handleDeleteSession = async (sessionId: string) => {
+        // Confirmer la suppression
+        if (!confirm('Êtes-vous sûr de vouloir supprimer cette session ? Cette action est irréversible.')) {
+            return;
+        }
+
+        try {
+            await sessionsApi.delete(sessionId);
+            console.log('Session supprimée:', sessionId);
+
+            // Nettoyer les données locales
+            setLootValues(prev => {
+                const newState = { ...prev };
+                delete newState[sessionId];
+                return newState;
+            });
+            setAgrisValues(prev => {
+                const newState = { ...prev };
+                delete newState[sessionId];
+                return newState;
+            });
+            setExistingLootItems(prev => {
+                const newState = { ...prev };
+                delete newState[sessionId];
+                return newState;
+            });
+
+            // Recharger les sessions pour mettre à jour l'affichage
+            await loadSessions();
+        } catch (error) {
+            console.error('Erreur lors de la suppression de session:', error);
+            alert('Erreur lors de la suppression de la session. Veuillez réessayer.');
+        }
+    };
+
+    // Éditer une session terminée
+    const handleEditSession = async (sessionId: string) => {
+        const session = sessions.find(s => s.id === sessionId);
+        if (!session) return;
+
+        // Demander la nouvelle date/heure de début
+        const currentStartTime = new Date(session.startTime || session.createdAt);
+        const dateString = currentStartTime.toLocaleDateString('fr-CA'); // Format YYYY-MM-DD
+        const timeString = currentStartTime.toLocaleTimeString('fr-FR', {
+            hour12: false,
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        const newDate = prompt('Nouvelle date (YYYY-MM-DD):', dateString);
+        if (!newDate) return;
+
+        const newTime = prompt('Nouvelle heure (HH:MM):', timeString);
+        if (!newTime) return;
+
+        try {
+            // Valider et créer la nouvelle date
+            const newStartTime = new Date(`${newDate}T${newTime}:00`);
+            if (isNaN(newStartTime.getTime())) {
+                alert('Format de date/heure invalide. Utilisez YYYY-MM-DD pour la date et HH:MM pour l\'heure.');
+                return;
+            }
+
+            // Mettre à jour la session
+            await sessionsApi.update(sessionId, {
+                startTime: newStartTime.toISOString()
+            });
+
+            console.log('Session mise à jour:', sessionId, 'nouvelle heure:', newStartTime.toISOString());
+
+            // Recharger les sessions pour voir les modifications
+            await loadSessions();
+        } catch (error) {
+            console.error('Erreur lors de la mise à jour de session:', error);
+            alert('Erreur lors de la mise à jour de la session. Veuillez réessayer.');
+        }
+    };
+
     // Formater la date d'une session en français
     const formatSessionDate = (session: SessionResponse): string => {
         const date = new Date(session.startTime || session.createdAt);
@@ -341,6 +438,7 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
                                     </th>
                                 ))}
                                 <th className="agris-header">Agris</th>
+                                <th className="actions-header">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -374,6 +472,80 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
                                             className={`agris-checkbox ${!isSessionEditable(session.id) ? 'disabled' : ''}`}
                                         />
                                     </td>
+                                    <td className="actions-cell">
+                                        {!session.isActive && (
+                                            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                                <button
+                                                    onClick={() => handleEditSession(session.id)}
+                                                    className="edit-session-btn"
+                                                    title="Modifier cette session"
+                                                    style={{
+                                                        background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+                                                        color: 'white',
+                                                        border: '1px solid #3B82F6',
+                                                        borderRadius: '8px',
+                                                        padding: '6px 8px',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease',
+                                                        boxShadow: '0 2px 8px rgba(59, 130, 246, 0.25)',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        minWidth: '28px',
+                                                        height: '28px'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        e.currentTarget.style.transform = 'translateY(-2px)';
+                                                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.4)';
+                                                        e.currentTarget.style.background = 'linear-gradient(135deg, #2563EB 0%, #1E40AF 100%)';
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        e.currentTarget.style.transform = 'translateY(0)';
+                                                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(59, 130, 246, 0.25)';
+                                                        e.currentTarget.style.background = 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)';
+                                                    }}
+                                                >
+                                                    ✏️
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteSession(session.id)}
+                                                    className="delete-session-btn"
+                                                    title="Supprimer cette session"
+                                                    style={{
+                                                        background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+                                                        color: 'white',
+                                                        border: '1px solid #EF4444',
+                                                        borderRadius: '8px',
+                                                        padding: '6px 8px',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease',
+                                                        boxShadow: '0 2px 8px rgba(239, 68, 68, 0.25)',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        minWidth: '28px',
+                                                        height: '28px'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        e.currentTarget.style.transform = 'translateY(-2px)';
+                                                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(239, 68, 68, 0.4)';
+                                                        e.currentTarget.style.background = 'linear-gradient(135deg, #F87171 0%, #EF4444 100%)';
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        e.currentTarget.style.transform = 'translateY(0)';
+                                                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(239, 68, 68, 0.25)';
+                                                        e.currentTarget.style.background = 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)';
+                                                    }}
+                                                >
+                                                    🗑️
+                                                </button>
+                                            </div>
+                                        )}
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -393,32 +565,34 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
                                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                                 disabled={currentPage === 1}
                                 style={{
-                                    padding: '8px 16px',
-                                    border: currentPage === 1 ? '1px solid #e9ecef' : '1px solid #667eea',
-                                    borderRadius: '10px',
+                                    padding: '10px 16px',
+                                    border: currentPage === 1 ? '1px solid #E5E7EB' : '1px solid #3B82F6',
+                                    borderRadius: '12px',
                                     background: currentPage === 1
-                                        ? 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'
-                                        : 'linear-gradient(135deg, #667eea 0%, #5a67d8 100%)',
-                                    color: currentPage === 1 ? '#6c757d' : '#fff',
+                                        ? 'linear-gradient(135deg, #F9FAFB 0%, #F3F4F6 100%)'
+                                        : 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+                                    color: currentPage === 1 ? '#9CA3AF' : '#fff',
                                     cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    transition: 'all 0.2s ease',
+                                    transition: 'all 0.3s ease',
                                     boxShadow: currentPage === 1
                                         ? 'none'
-                                        : '0 2px 4px rgba(102, 126, 234, 0.2)',
+                                        : '0 4px 12px rgba(59, 130, 246, 0.25)',
                                     transform: currentPage === 1 ? 'none' : 'translateY(0)'
                                 }}
                                 onMouseEnter={(e) => {
                                     if (currentPage !== 1) {
-                                        e.currentTarget.style.transform = 'translateY(-1px)';
-                                        e.currentTarget.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.3)';
+                                        e.currentTarget.style.transform = 'translateY(-2px)';
+                                        e.currentTarget.style.boxShadow = '0 8px 20px rgba(59, 130, 246, 0.4)';
+                                        e.currentTarget.style.background = 'linear-gradient(135deg, #2563EB 0%, #1E40AF 100%)';
                                     }
                                 }}
                                 onMouseLeave={(e) => {
                                     if (currentPage !== 1) {
                                         e.currentTarget.style.transform = 'translateY(0)';
-                                        e.currentTarget.style.boxShadow = '0 2px 4px rgba(102, 126, 234, 0.2)';
+                                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.25)';
+                                        e.currentTarget.style.background = 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)';
                                     }
                                 }}
                             >
@@ -426,15 +600,16 @@ export const LootTracker = ({ resetTrigger }: LootTrackerProps) => {
                             </button>
 
                             <div style={{
-                                margin: '0 16px',
+                                margin: '0 20px',
                                 fontSize: '14px',
-                                color: '#2c3e50',
+                                color: '#374151',
                                 fontWeight: '600',
-                                background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)',
-                                padding: '8px 16px',
-                                borderRadius: '20px',
-                                border: '1px solid #dee2e6',
-                                boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.1)'
+                                background: 'linear-gradient(135deg, #F9FAFB 0%, #F3F4F6 100%)',
+                                padding: '10px 20px',
+                                borderRadius: '16px',
+                                border: '1px solid #E5E7EB',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                backdropFilter: 'blur(10px)'
                             }}>
                                 Page {currentPage} sur {totalPages}
                             </div>

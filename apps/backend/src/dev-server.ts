@@ -171,6 +171,11 @@ app.put('/api/sessions/:id', async (req, res) => {
         const updates: string[] = [];
         const values: any[] = [];
 
+        if (validatedData.startTime !== undefined) {
+            updates.push('start_time = ?');
+            values.push(validatedData.startTime);
+        }
+
         if (validatedData.totalDuration !== undefined) {
             updates.push('total_duration = ?');
             values.push(validatedData.totalDuration);

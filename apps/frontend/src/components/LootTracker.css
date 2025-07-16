@@ -142,6 +142,14 @@
     color: white !important;
 }
 
+.actions-header {
+    min-width: 100px;
+    font-size: 0.9rem;
+    text-align: center !important;
+    background: linear-gradient(135deg, #6c757d, #495057) !important;
+    color: white !important;
+}
+
 .loot-input-cell {
     padding: 8px 4px;
 }
@@ -149,6 +157,13 @@
 .agris-input-cell {
     padding: 8px 4px;
     text-align: center;
+    background: rgba(243, 156, 18, 0.1);
+}
+
+.actions-cell {
+    padding: 8px 4px;
+    text-align: center;
+    background: rgba(248, 249, 250, 0.5);
 }
 
 .agris-checkbox {

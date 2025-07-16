@@ -46,6 +46,7 @@ export const CreateSessionSchema = z.object({
 });
 
 export const UpdateSessionSchema = z.object({
+    startTime: z.string().optional(),
     totalDuration: z.number().optional(),
     endTime: z.string().optional(),
     location: z.string().optional(),

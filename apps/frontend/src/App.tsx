@@ -11,6 +11,7 @@ function App() {
     totalTime,
     currentHourCount,
     resetTrigger,
+    sessionCreatedTrigger,
     startTimer,
     pauseTimer,
     resetTimer,
@@ -133,6 +134,7 @@ function App() {
         <div className="loot-container">
           <LootTracker
             resetTrigger={resetTrigger}
+            sessionCreatedTrigger={sessionCreatedTrigger}
           />
         </div>
       </div>

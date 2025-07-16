@@ -10,6 +10,7 @@ interface TimerState {
     totalTime: number;
     currentHourCount: number; // Compteur pour les 6 périodes de 10 minutes
     resetTrigger: number; // Trigger pour le reset des loots
+    sessionCreatedTrigger: number; // Trigger pour notifier la création d'une nouvelle session
     currentSession: SessionResponse | null; // Session active du backend
     loading: boolean;
     error: string | null;
@@ -24,6 +25,7 @@ export const useGrindTimer = () => {
         totalTime: 0,
         currentHourCount: 0,
         resetTrigger: 0,
+        sessionCreatedTrigger: 0,
         currentSession: null,
         loading: false,
         error: null
@@ -98,6 +100,7 @@ export const useGrindTimer = () => {
             setState(prev => ({
                 ...prev,
                 currentSession: newSession,
+                sessionCreatedTrigger: prev.sessionCreatedTrigger + 1, // Incrémenter le trigger
                 loading: false
             }));
             return newSession;
@@ -250,8 +253,25 @@ export const useGrindTimer = () => {
     }, [state.currentSession, state.totalTime]);
 
     const resetTimer = useCallback(async () => {
-        // Terminer la session active avant le reset
-        await endCurrentSession();
+        // Supprimer la session active lors du reset
+        if (state.currentSession) {
+            try {
+                // D'abord terminer la session pour la rendre inactive
+                await sessionsApi.update(state.currentSession.id, {
+                    endTime: new Date().toISOString(),
+                    totalDuration: state.totalTime,
+                    isActive: false
+                });
+
+                // Puis la supprimer
+                await sessionsApi.delete(state.currentSession.id);
+                console.log('Session terminée et supprimée lors du reset:', state.currentSession.id);
+            } catch (error) {
+                console.error('Erreur lors de la suppression de session:', error);
+                // En cas d'erreur, terminer la session normalement sans la supprimer
+                await endCurrentSession();
+            }
+        }
 
         setState({
             isRunning: false,
@@ -261,11 +281,12 @@ export const useGrindTimer = () => {
             totalTime: 0,
             currentHourCount: 0,
             resetTrigger: state.resetTrigger + 1, // Incrémente pour déclencher le reset du LootTracker
+            sessionCreatedTrigger: state.sessionCreatedTrigger, // Garder la valeur actuelle
             currentSession: null,
             loading: false,
             error: null
         });
-    }, [endCurrentSession, state.resetTrigger]);
+    }, [state.currentSession, state.totalTime, state.resetTrigger, state.sessionCreatedTrigger, endCurrentSession]);
 
     const skipBreak = useCallback(() => {
         if (state.isBreakTime) {
