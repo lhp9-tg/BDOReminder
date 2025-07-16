@@ -1,12 +1,16 @@
 {
   "version": 2,
-  "buildCommand": "cd apps/frontend && npm run build:with-shared",
-  "outputDirectory": "apps/frontend/dist",
-  "installCommand": "npm install",
   "builds": [
     {
       "src": "apps/backend/src/server.ts",
       "use": "@vercel/node"
+    },
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "apps/frontend/dist"
+      }
     }
   ],
   "routes": [
