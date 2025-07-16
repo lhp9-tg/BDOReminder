@@ -434,15 +434,9 @@ app.get('/api/test/sessions/paginated', (req, res) => {
     });
 });
 
-// Démarrage du serveur (seulement si ce n'est pas Vercel)
-if (process.env.NODE_ENV !== 'production') {
-    const PORT = process.env.PORT || 3000;
-    app.listen(PORT, () => {
-        console.log(`🚀 Serveur backend démarré sur le port ${PORT}`);
-        console.log(`📊 API disponible sur http://localhost:${PORT}/api`);
-        console.log(`🏥 Health check: http://localhost:${PORT}/api/health`);
-    });
-}
-
-// Export pour Vercel
-export default app;
+const PORT = process.env.PORT || 3001;
+app.listen(PORT, () => {
+    console.log(`🚀 Serveur backend démarré sur le port ${PORT}`);
+    console.log(`📊 API disponible sur http://localhost:${PORT}/api`);
+    console.log(`🏥 Health check: http://localhost:${PORT}/health`);
+});
