@@ -1,0 +1,36 @@
+# Multi-stage build for backend
+FROM node:18-alpine AS base
+
+# Install dependencies needed for SQLite3
+RUN apk add --no-cache python3 make g++
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/backend/package.json ./apps/backend/
+
+# Install dependencies
+RUN npm ci --only=production
+
+# Copy source code
+COPY packages/shared/ ./packages/shared/
+COPY apps/backend/ ./apps/backend/
+
+# Build shared package
+WORKDIR /app/packages/shared
+RUN npm run build
+
+# Build backend
+WORKDIR /app/apps/backend
+RUN npm run build
+
+# Create data directory
+RUN mkdir -p /app/data
+
+# Expose port
+EXPOSE 3001
+
+# Start the application
+CMD ["npm", "start"]
