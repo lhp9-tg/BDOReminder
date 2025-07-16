@@ -618,32 +618,34 @@ export const LootTracker = ({ resetTrigger, sessionCreatedTrigger }: LootTracker
                                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                                 disabled={currentPage === totalPages}
                                 style={{
-                                    padding: '8px 16px',
-                                    border: currentPage === totalPages ? '1px solid #e9ecef' : '1px solid #667eea',
-                                    borderRadius: '10px',
+                                    padding: '10px 16px',
+                                    border: currentPage === totalPages ? '1px solid #E5E7EB' : '1px solid #3B82F6',
+                                    borderRadius: '12px',
                                     background: currentPage === totalPages
-                                        ? 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'
-                                        : 'linear-gradient(135deg, #667eea 0%, #5a67d8 100%)',
-                                    color: currentPage === totalPages ? '#6c757d' : '#fff',
+                                        ? 'linear-gradient(135deg, #F9FAFB 0%, #F3F4F6 100%)'
+                                        : 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+                                    color: currentPage === totalPages ? '#9CA3AF' : '#fff',
                                     cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
                                     fontSize: '14px',
                                     fontWeight: '600',
-                                    transition: 'all 0.2s ease',
+                                    transition: 'all 0.3s ease',
                                     boxShadow: currentPage === totalPages
                                         ? 'none'
-                                        : '0 2px 4px rgba(102, 126, 234, 0.2)',
+                                        : '0 4px 12px rgba(59, 130, 246, 0.25)',
                                     transform: currentPage === totalPages ? 'none' : 'translateY(0)'
                                 }}
                                 onMouseEnter={(e) => {
                                     if (currentPage !== totalPages) {
-                                        e.currentTarget.style.transform = 'translateY(-1px)';
-                                        e.currentTarget.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.3)';
+                                        e.currentTarget.style.transform = 'translateY(-2px)';
+                                        e.currentTarget.style.boxShadow = '0 8px 20px rgba(59, 130, 246, 0.4)';
+                                        e.currentTarget.style.background = 'linear-gradient(135deg, #2563EB 0%, #1E40AF 100%)';
                                     }
                                 }}
                                 onMouseLeave={(e) => {
                                     if (currentPage !== totalPages) {
                                         e.currentTarget.style.transform = 'translateY(0)';
-                                        e.currentTarget.style.boxShadow = '0 2px 4px rgba(102, 126, 234, 0.2)';
+                                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.25)';
+                                        e.currentTarget.style.background = 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)';
                                     }
                                 }}
                             >
