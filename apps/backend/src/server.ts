@@ -134,7 +134,7 @@ app.post('/api/sessions', async (req, res) => {
 
         await db.run(
             'INSERT INTO sessions (id, location, startTime, isActive) VALUES (?, ?, ?, ?)',
-            [sessionId, sessionData.location, sessionData.startTime || new Date().toISOString(), true]
+            [sessionId, sessionData.location || 'Unknown', sessionData.startTime || new Date().toISOString(), true]
         );
 
         const session = await db.get('SELECT * FROM sessions WHERE id = ?', [sessionId]);
