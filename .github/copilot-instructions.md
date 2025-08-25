@@ -4,11 +4,6 @@
 
 ## Project Overview
 
-This is a TypeScript/Vite project for a timer application with the following features:
-- Timer that rings every 10 minutes
-- Automatic 5-minute break every hour
-- Different sounds for regular intervals and break notifications
-- Modern web interface with visual feedback
 
 ## Development Guidelines
 
